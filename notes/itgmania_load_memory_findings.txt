@@ -1,6 +1,6 @@
 ITGMANIA SONG LOADING, MEMORY, CACHES AND TIMING TABLES - FINDINGS
 ==================================================================
-REVISION: 2026-11-17-a | file: itgmania_load_memory_findings.txt | bytes: 22749
+REVISION: 2026-12-01-a (7x, 7y added; prior 2026-11-17-a) | file: itgmania_load_memory_findings.txt | bytes: 30169
 Split out of itgmania_engine_notes.txt (rev 2026-10-07-b) on 2026-10-12; the
 sections are copied with their IDs unchanged (4, 4a-4g, 7p, 7q, 7s). No new
 code findings.
@@ -9,12 +9,14 @@ FILE STATUS (map of all files: /INDEX.md)
   STATUS:        ACTIVE, read-only findings (nothing built; user checks listed
                  in 4d, 7p, 7q).
   VERSION BASIS: v1.3.0 8a3bf8884a unless stated; 7q and 7s also checked on
-                 beta (e4b4bf0755 / c8e69b9ca8).
+                 beta (e4b4bf0755 / c8e69b9ca8); 7x and 7y v1.3.0 only.
   TOPIC KEY:     memory, image cache, ImageCache, Demand/Undemand, note data,
                  Steps::Compress, TimingData lookup tables, EnsureLookups,
-                 LoadSongDir order, VFS mounts, AdditionalSongFolders, cache
+                 LoadSongDir order, VFS mounts, AdditionalSongFolders, cache,
+                 AddGroup banner, CollapsePath, MakeSortString, MakeUpper
   READ WHEN:     the task touches startup time, RAM use, banner cache modes,
-                 chart/timing data lifetime, or load order across song folders.
+                 chart/timing data lifetime, or load order across song folders; pack banner choice, VFS listing and
+                 open rules, sort-key text (7x, 7y).
   SEE ALSO:      engine notes v3 (architecture map, sections 2 and 6); toggle
                  findings (7n, 7w: measured wheel timings); beta findings.
 Tags: [CODE] read in source, [INFERRED] reasoned, not run, [UNVERIFIED] not
@@ -341,3 +343,105 @@ hide rows? ANSWER: it only hides rows. No measurement made.
   - Fork check (2026-11-17): wolfemian-del/itgmania branch release (772575e):
     NotesWriterSSC.cpp, NotesLoaderSSC.cpp and Steps.cpp identical to v1.3.0;
     Song.cpp differs only by a Lua SetEnabled method (2 hunks, unrelated).
+
+7x. PACK BANNER (AddGroup), PATH NORMALIZATION, VFS LISTING AND OPEN RULES (2026-12-01, v1.3.0 8a3bf8884a; beta not diffed) [CODE unless tagged]
+  Found while reviewing the library viewer's pack parser (viewer PR #314,
+  issues #306, #307, #315, #316). Read from source; nothing run in game.
+  Extends 7p (merged listing, mount priority).
+  - Candidate order (SongManager::AddGroup, starts :313; banner block
+    :336-362): (1) if Pack.ini Banner= is non-empty, GetDirListing(sDir +
+    group + "/" + Banner, list); (2) then GetDirListing for sDir + group +
+    "/*.png", "*.jpg", "*.jpeg", "*.gif", "*.bmp", each APPENDED to the same
+    list (:340-351); if the list is non-empty, sBannerPath = sDir + group +
+    "/" + list[0]; (3) otherwise the same five extensions as sDir + group +
+    ".png" etc. BESIDE the pack folder, sBannerPath = sDir + list[0]
+    (:352-362). Only element 0 is used.
+  - So a Banner= value that matches anything sits at slot 0 and no extension
+    candidate can win; a value that matches nothing leaves the extension
+    listings to decide. The extension listings are not skipped, they just
+    cannot outrank slot 0.
+  - LEAF NAME ONLY: GetDirListing is called with its default bReturnPathToo =
+    false, so entries are bare names. Banner=art/b.png therefore lists "b.png"
+    and the recorded path is <pack>/b.png, not <pack>/art/b.png. If no file
+    b.png sits directly in the pack folder that path does not exist and the
+    pack shows no banner [INFERRED: the load-failure fallback was not read];
+    if one does, THAT file is the banner.
+  - Listings include folders (bOnlyDirs false): a folder can be element 0. Its
+    path then fails to open (see "Open falls through") and the pack shows no
+    banner [INFERRED].
+  - A '*' in the last path element makes it a case-insensitive mask
+    (RageUtil_FileDB.cpp: FilenameDB::GetFilesMatching :230, FileSet::
+    GetFilesMatching :17); an exact name uses GetFilesEqualTo (:76, :241).
+  - Path normalization before any listing (RageFileManager::GetDirListing
+    :507 -> NormalizePath :248 -> CollapsePath, RageUtil.cpp:1855, called with
+    bRemoveLeadingDot = true): backslashes become '/', "./" segments are
+    dropped, repeated slashes collapse, "dir/.." pairs are removed (so
+    "art/../b.png" lists "b.png" in the pack folder), a leading "../" is kept,
+    and if "/.." is still present the listing returns nothing (:509-514).
+    "../x.png" therefore looks in the Songs folder and records <pack>/x.png.
+  - Empty last element: a path ending in '/' (or "./", "/") gets "*" as its
+    mask (RageUtil_FileDB.cpp:616-618), so Banner=art/ lists everything in
+    art/ and element 0 is the first name by order, usually not an image
+    [INFERRED for the effect on the banner].
+  - Merge across mounts (RageFileManager::GetDirListing :507-562): every mount
+    is asked and the results appended; StripMacResourceForks drops names
+    starting "._" from the combined list (:554); ONLY IF more than one mount
+    returned entries is the list sorted and de-duplicated (:556-562) with
+    CompareNoCase (StdString.h:55: tolower() per byte, ASCII letters only).
+    A name in several mounts appears once; which spelling survives is
+    unspecified (std::sort is not stable). With one mount returning entries
+    its own order is kept (FileSet order [INFERRED: lower-cased name]).
+  - Open falls through (RageFileManager::OpenForReading :1064; direct driver
+    RageFileDriverDirect.cpp:89 sets EISDIR for a directory; Windows _open of
+    a directory fails [INFERRED]): OpenForReading tries the mounts in priority
+    order (7p) and takes the first that opens. CONSEQUENCE [INFERRED, not
+    run]: a FOLDER named banner.png in the higher-priority mount does not
+    block a FILE banner.png in another mount; the game shows the file. The
+    merged listing gives one name and does not say which mount holds it. In a
+    single mount a folder with that name leaves no banner.
+  - In-game checks (none run): B1 a pack split over two song folders, a
+    folder banner.png in the higher-priority mount and a banner.png file in
+    the other: predicted, the file shows. B2 Pack.ini Banner=art/b.png with
+    art/b.png only: predicted no banner; add <pack>/b.png: predicted that file
+    shows. B3 Banner=art/../b.png: predicted <pack>/b.png shows. B4 Banner=art/
+    or "./": predicted no banner when the first entry is not an image. B5 a
+    wildcard Banner=b*.png with bz.png in one mount and ba.png in another:
+    predicted ba.png (lowest name after the merge sort).
+
+7y. SORT KEY: MakeSortString UPPER-CASES ASCII LETTERS ONLY (2026-12-01, v1.3.0 8a3bf8884a; beta not diffed) [CODE unless tagged]
+  Found while reviewing library viewer PR #314 (issue #308). Corrects the
+  viewer's first reading, which cited g_UpperCase for this function.
+  - SongUtil::MakeSortString(std::string s) (SongUtil.cpp:450-463) calls
+    MakeUpper(s) on a std::string lvalue. The overload that matches is the
+    inline MakeUpper(std::string&) at StdString.h:38-43: s[i] = toupper(s[i])
+    per byte. There is no setlocale or std::locale call in src/ (the only hit
+    is gtk_disable_setlocale in LoadingWindow_Gtk.cpp:27), so the process stays
+    in the "C" locale, where toupper changes only a-z. [RAN: glibc, C locale:
+    the UTF-8 bytes of e-acute, o-slash, sharp s, y-diaeresis and alpha come
+    out unchanged. Windows C runtime: INFERRED the same.] So e-acute stays
+    e-acute; sharp s, the divide sign, micro sign and everything above U+00FF
+    stay too.
+  - g_UpperCase (RageUtil.cpp:1782, 256 entries) is NOT used here. It maps a-z
+    and U+00E0-U+00FE except U+00F7 down by 0x20 (56 entries); U+00DF, U+00F7,
+    U+00FF and every code point >= 256 are left alone (UnicodeDoUpper :1385,
+    "if (wc < 256)"). It belongs to MakeUpper(char*, size_t) (:1406), the
+    wchar_t overload (:1460) and Capitalize (:1770); callers include
+    InputHandler.cpp:91 and ScreenSelectMusic.cpp:503. A one-argument
+    MakeUpper(std::string) call cannot reach it.
+  - Rest of the function: for a non-empty string one leading '.' is removed,
+    then if the first byte is not A-Z or 0-9 a '~' is put in front; an empty
+    string stays empty. Title order uses it: CompareSongPointersByTitle
+    (SongUtil.cpp:466-490) builds both keys with MakeSortString, compares them
+    with strcmp and breaks ties by CompareNoCase on the song file path. Other
+    callers (grep, not each read): SongUtil.cpp:626, 639, 686, 724, 794, 934
+    and CourseUtil.cpp:158.
+  - Consequence: UTF-8 byte order is code-point order, so a title starting
+    with E-acute (C3 89) sorts before one starting with e-acute (C3 A9); both
+    get the '~' prefix and sort after the A-Z and 0-9 titles. [RAN: an
+    independent C port of this function (toupper per byte, C locale, byte
+    compare) gave the order Eclair, Zebra, E-acute"clair", e-acute"a",
+    e-acute"cole" for those five titles and agreed with the viewer's rule on
+    1,499 random titles.]
+  - In-game check (not run): K1 Sort by Title with songs titled "Eclair",
+    E-acute"clair" and e-acute"a": predicted order Eclair first (A-Z bucket),
+    then E-acute"clair", then e-acute"a" among the '~' titles.

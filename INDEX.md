@@ -1,5 +1,5 @@
 ITGMANIA CODE ANALYSIS - PROJECT INDEX
-REVISION: 2026-11-22-b (cache spec 5b, 6; cref 19; prior 2026-11-22-a: series note section 13 added; prior: 2026-10-31-g flat notes, patches and the former claude/ files sorted into notes/, patches/, tools/difficulty/; stale known gaps removed) | file: INDEX.md | READ THIS FIRST in every chat
+REVISION: 2026-12-01-a (loadmem 7x, 7y added: pack banner/VFS rules, sort-key upper-casing; prior 2026-11-22-b: cache spec 5b, 6; cref 19; prior 2026-11-22-a: series note section 13 added; prior: 2026-10-31-g flat notes, patches and the former claude/ files sorted into notes/, patches/, tools/difficulty/; stale known gaps removed) | file: INDEX.md | READ THIS FIRST in every chat
 Purpose: find the right file and section without reading everything. Not a findings file.
 Tags used in all files: [CODE] [INFERRED] [UNVERIFIED] [TESTED]/[OBSERVED] (user-run).
 Version basis: v1.3.0 (8a3bf8884a) unless a row says beta. Beta head last seen 26d81c1a6f (2026-10-29, course/mod files compared for cref; earlier: eac008e0ac 2026-10-24 modeled-sort enum only; engine beta 05a6439 2026-10-15 offrec only).
@@ -55,7 +55,7 @@ HOW TO START A CHAT
 
 SECTION MAP (former itgmania_engine_notes.txt, split 2026-10-12; section IDs unchanged)
  engine (notes/itgmania_engine_notes_v3.txt): 00, 0, 1, 2, 3, 3a, 5, 5b, 6, 8 (4 = pointer)
- loadmem (notes/itgmania_load_memory_findings.txt): 4, 4a-4g, 7p, 7q, 7s, 7t
+ loadmem (notes/itgmania_load_memory_findings.txt): 4, 4a-4g, 7p, 7q, 7s, 7t, 7x, 7y
  toggle (notes/itgmania_toggle_findings.txt):   7f, 7g, 7h, 7k, 7l, 7m, 7n, 7v, 7w
  beta (notes/itgmania_beta_findings.txt):       7b, 7c, 7d, 7e, 7i, 7j, 7o, 7r, 7t, 7u
  display (notes/itgmania_display_meter_findings.txt): 1-8 (sites, data uses, Lua capabilities, patch contents, tests, risks, next, in-game checks)
@@ -80,6 +80,7 @@ TOPIC TABLE (topic | read | status)
  Build Course (.crs) files from modeled difficulty, script and GUI | course (notes/itgmania_course_builder_findings.txt) ; tools/difficulty/make_course_by_rating.py, make_course_gui.py ; patches/itgmania_course_reset_song_level_v1.3.0.patch | ACTIVE; OPEN-CHECKS course:7 (GUI seen on real cache; C7 failoff results course:12)
  Course (.crs) format reference: supported/unsupported tags, #MODS, #SONGSELECT, mod vocabulary | cref (notes/itgmania_course_format_reference.txt) ; tools/course/ (parser test, test-pack generator) ; course:10, 12 | ACTIVE; OPEN-CHECKS cref:16 (live: M3b, M3c, M4, M11; partly resolved: M3, M5, M9; M12 not yet in generator); key result F1: colon-form #MODS does nothing
  Song loading, memory, caches, timing tables | loadmem:4, 4a-4g, 7p, 7q, 7s | read-only findings
+ Pack banner choice (AddGroup), VFS listing/open/normalization rules, sort-key upper-casing (viewer parity) | loadmem:7x, 7y ; loadmem:7p | read-only findings; in-game checks B1-B5, K1 open
  Input codes ("|", close-folder fallback) | notes/itgmania_input_notes.txt ; beta:7b | done (beta)
  Pad sensors / SnekConfig / PumpHID | notes/itgmania_padsensor_notes.txt ; beta:7c | done (beta)
  Editor: waveform, Adjust Sync, TempoDetector | notes/itgmania_editor_notes.txt ; beta:7o | done (beta)
@@ -95,7 +96,7 @@ FILE STATUS TABLE (file | status | version basis | revision | in-file header)
  REV = has only a title + REVISION block; none = no header (code/patch/data).
  Notes (notes/)
   notes/itgmania_engine_notes_v3.txt | ACTIVE core: architecture, series state, to-do, errata | v1.3.0 8a3bf8884a; beta seen up to 7b34bfe2ac | 2026-10-12-a | FS
-  notes/itgmania_load_memory_findings.txt | ACTIVE, read-only findings | v1.3.0; 7q, 7s also checked on beta | 2026-11-17-a | FS
+  notes/itgmania_load_memory_findings.txt | ACTIVE, read-only findings | v1.3.0; 7q, 7s also checked on beta | 2026-12-01-a | FS
   notes/itgmania_toggle_findings.txt | ACTIVE; open tests sketch:I3; 7v item 4 says PARKED (now see reload) | v1.3.0 + Simply Love dd06138; patches apply to beta c8e69b9ca8 | 2026-10-12-a | FS
   notes/itgmania_beta_findings.txt | ACTIVE, read-only findings on beta | beta 28e58a78c7 -> c8e69b9ca8 -> e4b4bf0755 | 2026-10-12-a | FS
   notes/itgmania_display_meter_findings.txt | ACTIVE; patch built, in-game checks open (section 8) | v1.3.0 + Simply Love dd06138; beta not diffed | 2026-10-30-b | FS
