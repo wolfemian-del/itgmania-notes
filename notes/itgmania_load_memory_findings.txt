@@ -1,6 +1,6 @@
 ITGMANIA SONG LOADING, MEMORY, CACHES AND TIMING TABLES - FINDINGS
 ==================================================================
-REVISION: 2026-12-04-a (7x: ImageCache qualifier, _open on a directory; prior 2026-12-01-a: 7x, 7y added; prior 2026-11-17-a) | file: itgmania_load_memory_findings.txt | bytes: 31144
+REVISION: 2026-12-04-b (7x: SeriesBanner '._' and cache exceptions; prior 2026-12-04-a: 7x: ImageCache qualifier, _open on a directory; prior 2026-12-01-a: 7x, 7y added; prior 2026-11-17-a) | file: itgmania_load_memory_findings.txt | bytes: 31847
 Split out of itgmania_engine_notes.txt (rev 2026-10-07-b) on 2026-10-12; the
 sections are copied with their IDs unchanged (4, 4a-4g, 7p, 7q, 7s). No new
 code findings.
@@ -391,6 +391,15 @@ hide rows? ANSWER: it only hides rows. No measurement made.
     A name in several mounts appears once; which spelling survives is
     unspecified (std::sort is not stable). With one mount returning entries
     its own order is kept (FileSet order [INFERRED: lower-cased name]).
+  - EXCEPTION to the "._" strip (2026-12-04, viewer PR #341): it tests the
+    first two characters of the returned STRING (RageUtil.cpp:1059-1065). With
+    bReturnPathToo=true (SeriesBanner lookup, SongManager.cpp:407-409) entries
+    are full paths starting "/", so "._" files are NOT stripped. [CODE]; that
+    one then wins "art/" or "*.png" in game is [INFERRED].
+  - Series banner paths are not passed to CacheImage (only pack, :681, and
+    course banners), so FadingBanner's IsAFile applies under the default
+    ImageCache unless the same path is already cached: a higher-priority
+    FOLDER blocks. [CODE path, INFERRED screen]
   - Open falls through (RageFileManager::OpenForReading :1064; direct driver
     RageFileDriverDirect.cpp:89 sets EISDIR for a directory; Windows _open of
     a directory fails [INFERRED]): OpenForReading tries the mounts in priority
