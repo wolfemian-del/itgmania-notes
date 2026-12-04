@@ -1,6 +1,6 @@
 ITGMANIA SONG LOADING, MEMORY, CACHES AND TIMING TABLES - FINDINGS
 ==================================================================
-REVISION: 2026-12-01-a (7x, 7y added; prior 2026-11-17-a) | file: itgmania_load_memory_findings.txt | bytes: 30169
+REVISION: 2026-12-04-a (7x: ImageCache qualifier, _open on a directory; prior 2026-12-01-a: 7x, 7y added; prior 2026-11-17-a) | file: itgmania_load_memory_findings.txt | bytes: 31144
 Split out of itgmania_engine_notes.txt (rev 2026-10-07-b) on 2026-10-12; the
 sections are copied with their IDs unchanged (4, 4a-4g, 7p, 7q, 7s). No new
 code findings.
@@ -399,6 +399,18 @@ hide rows? ANSWER: it only hides rows. No measurement made.
     block a FILE banner.png in another mount; the game shows the file. The
     merged listing gives one name and does not say which mount holds it. In a
     single mount a folder with that name leaves no banner.
+  - QUALIFIER to "Open falls through" (2026-12-04, viewer PR #336): it holds
+    only where the banner is opened without a type check first. GetFileType
+    (RageFileManager.cpp:888-912) stops at the first mount holding the name,
+    folder included. FadingBanner::LoadFromCachedBanner (FadingBanner.cpp:121-
+    167) calls IsAFile(path) when no texture is registered (and the wheel is not
+    moving fast), so with ImageCache Off or Full a higher-priority FOLDER gives
+    the fallback banner [INFERRED for the screen]. Default LowResPreload
+    (PrefsManager.cpp:186): CacheImage opens via OpenForReading, so the file
+    shows [INFERRED]. LowResLoadOnDemand not traced [UNVERIFIED].
+  - Windows _open of a directory: Microsoft's _open documentation lists EACCES
+    when "the given path is a directory" (documentation, not run):
+    https://learn.microsoft.com/cpp/c-runtime-library/reference/open-wopen
   - In-game checks (none run): B1 a pack split over two song folders, a
     folder banner.png in the higher-priority mount and a banner.png file in
     the other: predicted, the file shows. B2 Pack.ini Banner=art/b.png with
