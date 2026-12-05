@@ -1,5 +1,5 @@
 ITGMANIA CODE ANALYSIS - PROJECT INDEX
-REVISION: 2026-12-04-b (loadmem 7x: SeriesBanner '._' and cache exceptions; prior 2026-12-04-a: loadmem 7x qualified: ImageCache, _open on a directory; prior 2026-12-01-a: loadmem 7x, 7y added: pack banner/VFS rules, sort-key upper-casing; prior 2026-11-22-b: cache spec 5b, 6; cref 19; prior 2026-11-22-a: series note section 13 added; prior: 2026-10-31-g flat notes, patches and the former claude/ files sorted into notes/, patches/, tools/difficulty/; stale known gaps removed) | file: INDEX.md | READ THIS FIRST in every chat
+REVISION: 2026-12-04-c (loadmem 7x: '..' names, virtual-root mounts; prior 2026-12-04-b: loadmem 7x: SeriesBanner '._' and cache exceptions; prior 2026-12-04-a: loadmem 7x qualified: ImageCache, _open on a directory; prior 2026-12-01-a: loadmem 7x, 7y added: pack banner/VFS rules, sort-key upper-casing; prior 2026-11-22-b: cache spec 5b, 6; cref 19; prior 2026-11-22-a: series note section 13 added; prior: 2026-10-31-g flat notes, patches and the former claude/ files sorted into notes/, patches/, tools/difficulty/; stale known gaps removed) | file: INDEX.md | READ THIS FIRST in every chat
 Purpose: find the right file and section without reading everything. Not a findings file.
 Tags used in all files: [CODE] [INFERRED] [UNVERIFIED] [TESTED]/[OBSERVED] (user-run).
 Version basis: v1.3.0 (8a3bf8884a) unless a row says beta. Beta head last seen 26d81c1a6f (2026-10-29, course/mod files compared for cref; earlier: eac008e0ac 2026-10-24 modeled-sort enum only; engine beta 05a6439 2026-10-15 offrec only).
@@ -96,7 +96,7 @@ FILE STATUS TABLE (file | status | version basis | revision | in-file header)
  REV = has only a title + REVISION block; none = no header (code/patch/data).
  Notes (notes/)
   notes/itgmania_engine_notes_v3.txt | ACTIVE core: architecture, series state, to-do, errata | v1.3.0 8a3bf8884a; beta seen up to 7b34bfe2ac | 2026-10-12-a | FS
-  notes/itgmania_load_memory_findings.txt | ACTIVE, read-only findings | v1.3.0; 7q, 7s also checked on beta | 2026-12-04-b | FS
+  notes/itgmania_load_memory_findings.txt | ACTIVE, read-only findings | v1.3.0; 7q, 7s also checked on beta | 2026-12-04-c | FS
   notes/itgmania_toggle_findings.txt | ACTIVE; open tests sketch:I3; 7v item 4 says PARKED (now see reload) | v1.3.0 + Simply Love dd06138; patches apply to beta c8e69b9ca8 | 2026-10-12-a | FS
   notes/itgmania_beta_findings.txt | ACTIVE, read-only findings on beta | beta 28e58a78c7 -> c8e69b9ca8 -> e4b4bf0755 | 2026-10-12-a | FS
   notes/itgmania_display_meter_findings.txt | ACTIVE; patch built, in-game checks open (section 8) | v1.3.0 + Simply Love dd06138; beta not diffed | 2026-10-30-b | FS

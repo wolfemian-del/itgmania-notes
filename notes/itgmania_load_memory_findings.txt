@@ -1,6 +1,6 @@
 ITGMANIA SONG LOADING, MEMORY, CACHES AND TIMING TABLES - FINDINGS
 ==================================================================
-REVISION: 2026-12-04-b (7x: SeriesBanner '._' and cache exceptions; prior 2026-12-04-a: 7x: ImageCache qualifier, _open on a directory; prior 2026-12-01-a: 7x, 7y added; prior 2026-11-17-a) | file: itgmania_load_memory_findings.txt | bytes: 31847
+REVISION: 2026-12-04-c (7x: '..' names, user data not at '/'; prior 2026-12-04-b: 7x: SeriesBanner '._' and cache exceptions; prior 2026-12-04-a: 7x: ImageCache qualifier, _open on a directory; prior 2026-12-01-a: 7x, 7y added; prior 2026-11-17-a) | file: itgmania_load_memory_findings.txt | bytes: 32444
 Split out of itgmania_engine_notes.txt (rev 2026-10-07-b) on 2026-10-12; the
 sections are copied with their IDs unchanged (4, 4a-4g, 7p, 7q, 7s). No new
 code findings.
@@ -428,6 +428,13 @@ hide rows? ANSWER: it only hides rows. No measurement made.
     or "./": predicted no banner when the first entry is not an image. B5 a
     wildcard Banner=b*.png with bz.png in one mount and ba.png in another:
     predicted ba.png (lowest name after the merge sort).
+  - (2026-12-04, viewer PR #342) The '/..' rejection in GetDirListing is a
+    SUBSTRING test on the collapsed path, so any segment merely STARTING with
+    '..' ('..b.png', '..*', '...') lists nothing (RageFileManager.cpp:503-563).
+  - Virtual root on Windows: install dir is mounted at '/', but user data is
+    NOT; MountDirectories mounts its subfolders one by one (/Songs, /Save,
+    /Themes ...) (ArchHooks_Win32Static.cpp ~65-103). A 'mountpoints' driver at
+    '/' also lists those mount names there (RageFileManager.cpp:274-301).
 
 7y. SORT KEY: MakeSortString UPPER-CASES ASCII LETTERS ONLY (2026-12-01, v1.3.0 8a3bf8884a; beta not diffed) [CODE unless tagged]
   Found while reviewing library viewer PR #314 (issue #308). Corrects the
