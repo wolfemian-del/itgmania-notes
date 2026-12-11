@@ -1,6 +1,6 @@
 ITGMANIA SONG LOADING, MEMORY, CACHES AND TIMING TABLES - FINDINGS
 ==================================================================
-REVISION: 2026-12-05-a (7x: Packages ZIPs mounted at virtual root; prior 2026-12-04-c (7x: '..' names, user data not at '/'); prior 2026-12-04-b: 7x: SeriesBanner '._' and cache exceptions; prior 2026-12-04-a: 7x: ImageCache qualifier, _open on a directory; prior 2026-12-01-a: 7x, 7y added; prior 2026-11-17-a) | file: itgmania_load_memory_findings.txt | bytes: 32444
+REVISION: 2026-12-11-a (7x: Packages ZIP walk order, same-path shadowing, zip driver entry rules; prior 2026-12-05-a (7x: Packages ZIPs mounted at virtual root; prior 2026-12-04-c (7x: '..' names, user data not at '/'); prior 2026-12-04-b: 7x: SeriesBanner '._' and cache exceptions; prior 2026-12-04-a: 7x: ImageCache qualifier, _open on a directory; prior 2026-12-01-a: 7x, 7y added; prior 2026-11-17-a) | file: itgmania_load_memory_findings.txt | bytes: 38316
 Split out of itgmania_engine_notes.txt (rev 2026-10-07-b) on 2026-10-12; the
 sections are copied with their IDs unchanged (4, 4a-4g, 7p, 7q, 7s). No new
 code findings.
@@ -443,6 +443,79 @@ hide rows? ANSWER: it only hides rows. No measurement made.
     not only files in the install directory and AdditionalFolders directories.
     [CODE] The mount order makes these ZIP drivers higher priority than the
     earlier loose mounts (AddFilesystemDriver inserts at the front; see 7p).
+  - PACKAGES ZIPS: WHICH ARCHIVES, IN WHAT ORDER, AND WHAT THEY LIST
+    (2026-12-11, viewer Proposal 0033 / PR #383 / issue #343). [CODE]
+    v1.3.0 8a3bf8884a; nothing run in game.
+    * Packages/ is a VIRTUAL path fed by the install root (mounted at "/"),
+      the user-data "/Packages" mount (Windows, not in portable mode, where
+      MountDirectories(install) mounts it instead) and each AdditionalFolders
+      entry's Packages subfolder (StepMania.cpp:793-797, 826-837;
+      ArchHooks_Win32Static.cpp:66-103). User data is mounted before the
+      AdditionalFolders, so priority is AdditionalFolders > user data >
+      install. Static.ini from the install root is already visible when the
+      prefs that name the AdditionalFolders are read, and a Static.ini inside
+      an AdditionalFolder is only re-read after the mounts (StepMania.cpp:
+      841), so it cannot change them.
+    * Walk (MountTreeOfZips, StepMania.cpp:686-712): an explicit stack, not a
+      queue. Per directory: GetDirListing("*.zip") then "*.smzip" APPENDED to
+      the same vector (not merged and re-sorted together), each entry kept
+      only if IsAFile, each mounted in that order; then the subdirectories
+      are listed and pushed, and the LAST one is popped first. Each Mount
+      inserts at the front, so the LAST mounted archive has the highest
+      priority. The directory and file listings are the merged VIRTUAL view
+      (sorted case-insensitively when more than one mount returned entries,
+      see above).
+    * SAME RELATIVE PATH = ONE MOUNT: because the walk lists the virtual
+      Packages/, Foo.zip in the install and in user data is one name and one
+      Mount("zip", "Packages/Foo.zip", "/"). RageFileDriverZip::Load opens
+      that path through the VFS (RageFileDriverZip.cpp:44-50), so it reads
+      the highest-priority file; the shadowed file is never mounted.
+      RageFileManager::Mount first unmounts the same type/root/mountpoint
+      (:727-728). The same holds for a subfolder present in two Packages
+      folders (listings merge). [INFERRED for the on-screen effect.]
+    * Entry filter (ProcessCdirFileHdr, RageFileDriverZip.cpp:171-248;
+      bit tests at :219, :227, :239):
+      general-purpose flag bit 0 (encrypted) skipped; external attributes
+      bit 4 (0x10, the DOS directory bit) skipped; compression methods other
+      than STORED and DEFLATED skipped; everything else listed. The test is
+      the attribute bit, not a trailing "/" in the name. An entry named
+      "art/" WITHOUT the bit goes through AddFile as a directory.
+    * Names are RAW BYTES: info.m_sName is read as is. There is no flag-11
+      (UTF-8) handling, no backslash conversion and no "./" or ".."
+      normalization; FilenameDB::AddFile splits only on "/" and creates
+      folders named "." or ".." if the archive has them
+      (RageUtil_FileDB.cpp:397-442). A viewer that decodes names with
+      Python's zipfile gets cp437 for names without the UTF-8 flag [RAN,
+      Python 3.13.18: UTF-8 bytes of "cafe-acute.png" read as mojibake;
+      name.encode("cp437").decode("utf-8") recovers it; ZipFile(...,
+      metadata_encoding="utf-8") also does, 3.11+ only].
+    * Duplicates: names in one archive that differ only in case or repeat
+      exactly: the set keeps the FIRST inserted spelling but AddFile then
+      overwrites size, hash and priv, so the LAST entry's data is what opens
+      (:436-442). Across archives the merged listing is de-duplicated
+      case-insensitively with an unstable sort (spelling unspecified) and an
+      open takes the highest-priority mount (7p).
+    * Parse limits: end-of-central-directory search covers only the last 32 KB
+      (SeekToEndCentralRecord :96-125); the entry count is read as 16 bits
+      and the central-directory offset as 32 bits, with no ZIP64 path
+      (ReadEndCentralRecord :71-94). An archive with 65535 or more entries or
+      a central directory past 4 GB therefore lists only a prefix or nothing
+      [INFERRED effect]. A bad record signature ends the loop with a warning
+      but the driver STAYS mounted with the entries read so far
+      (ParseZipfile :127-168); an archive whose end record is not found is
+      mounted with no entries. Python's zipfile raises BadZipFile for the
+      whole archive in the bad-record case [RAN, Python 3.13.18]; a viewer
+      mirroring the game keeps the prefix.
+    * Nested archives: an archive's own Packages/ folder appears in the
+      virtual Packages/ once it is mounted, so the walk can reach zips inside
+      zips mounted earlier [INFERRED]; not modeled by the viewer.
+    * In-game check (not run): Z1 Pack.ini Banner=../../x.png with a banner
+      file in the pack folder and Packages/foo.zip holding x.png at its root:
+      predicted fallback banner (leaf x.png is recorded, no such file under
+      the pack folder). Z2 the same with the pack folder also holding x.png:
+      predicted that file shows. Z3 Foo.zip in both the install Packages and
+      the user-data Packages with different contents: predicted only the
+      user-data copy's names list.
 
 
 7y. SORT KEY: MakeSortString UPPER-CASES ASCII LETTERS ONLY (2026-12-01, v1.3.0 8a3bf8884a; beta not diffed) [CODE unless tagged]
