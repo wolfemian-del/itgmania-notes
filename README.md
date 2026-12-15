@@ -4,7 +4,9 @@ Source-code analysis notes, patches and helper scripts for my ITGmania fork and 
 (engine v1.3.0 plus selected beta heads; Simply Love fork). Written by reading the ITGmania source.
 The author cannot run the game for every item, so claims carry confidence tags.
 
-**Start with [INDEX.md](INDEX.md).** It has the topic table, section map, file status table and open to-dos.
+**Start with [ARCHITECTURE.md](ARCHITECTURE.md)** for the systematic map of
+the engine, and **[INDEX.md](INDEX.md)** for the topic table, section map,
+file status table and open to-dos behind the detailed notes.
 
 ## Confidence tags
 - `[CODE]` read in the source (file and function given)
@@ -17,6 +19,7 @@ Each note names the version it applies to. Behavior may differ in newer releases
 ## Layout
 | Path | Contents |
 |---|---|
+| `ARCHITECTURE.md` | Systematic architecture of ITGmania v1.3.0: ownership, entry points, data flow, persistence |
 | `INDEX.md` | Entry point: topics, status of every file, open work |
 | `notes/` | Findings files (engine map, series, editor, input, courses, sorting, offsets, scoring, CodeQL, difficulty writeup and cache spec, etc.) |
 | `notes/archive/` | Superseded fallback copies only; never a source of findings |
