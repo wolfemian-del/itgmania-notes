@@ -1,5 +1,5 @@
 ITGMANIA COURSE (.crs) FORMAT - REFERENCE FROM SOURCE (supported / unsupported behaviour)
-REVISION: 2026-11-22-a | file: notes/itgmania_course_format_reference.txt | prefix: cref
+REVISION: 2026-12-15-a | file: notes/itgmania_course_format_reference.txt | prefix: cref
 
 FILE STATUS
   Status:     ACTIVE; OPEN-CHECKS. Read-only code analysis plus one synthetic parser test. In-game checks (section 16) 2026-10-30:
@@ -483,3 +483,32 @@ FILE STATUS
     ("??????????" for an unresolved entry); #LIVES, course type, description and scripter are not painted on select.
   - Course-wheel title source (metrics vs Course:GetDisplayFullTitle) and whether any module writes course list files.
   Implication [INFERRED]: nothing the theme does adds a tag a course writer must satisfy beyond cref sections 4-7.
+
+20. FILE-SCANNING EDGE CASES (added 2026-12-15 for Proposal 0036 open-and-edit review; v1.3.0 8a3bf8884a)
+  Method: the REAL MsdFile::ReadBuf text (MsdFile.cpp 21-150) compiled with g++ and fed by a retyped copy of the
+  LoadFromMsd loop (CourseLoaderCRS.cpp 79-224: COURSE/LIVES/GAINSECONDS/MODS/SONG/SONGSELECT, course type per
+  Course.cpp GetCourseType). Song lookup is faked (a path containing "Missing" is unresolved). Not run in game.
+  20.1 A tag name is compared as the whole first parameter, untrimmed (CourseLoaderCRS.cpp 85, EqualsNoCase). So
+       "#SONG :P/A:Hard:;" (space before the colon) has the name "SONG " and is NOT a song; "#COURSE :x;" is not a
+       title. It is not logged as an error either unless it reaches the final "unexpected value" branch (which the
+       "||" chain in section 4 makes unreachable), so it is dropped silently. [CODE, TESTED on real ReadBuf text]
+       Tag names are case-insensitive: "#song:" and "#course:" work. [TESTED]
+  20.2 Several #COURSE tags: each assigns m_sMainTitle, so the LAST one wins, and only its first field is used
+       ("#COURSE:Second:Extra;" -> "Second"). A builder that reads the first one disagrees with the game. [CODE, TESTED]
+  20.3 A missing ";" that ends in a newline keeps the newline in the last parameter when the value is closed by ";"
+       on the next line: "#SONG:P/A:Hard\n;" gives difficulty "Hard\n" (untrimmed), which is not a known difficulty
+       word, so the entry falls to the meter parsing of section 5 rather than Hard. Only the line-leading "#"
+       recovery path trims trailing whitespace (MsdFile.cpp 48-70). [TESTED: difficulty printed as "Hard\n"]
+       Consequence for writers: add a repairing ";" immediately after the last non-blank, non-comment character.
+  20.4 Comments end at "\n" only (MsdFile.cpp 31-40: the skip loop tests buf[i] != '\n'). In a file with CR-only line
+       endings a "//" comment therefore swallows everything to the end of the file: a two-song file whose first
+       song line has a trailing "// note" loads ONE song. LF and CRLF files are unaffected. The app's
+       _strip_course_comments stops at "\r" as well, so it disagrees with the game on CR-only files. [CODE, TESTED]
+  20.5 Pending #MODS and sticky #GAINSECONDS (sections 5, 7.3, 4) were reproduced on the same harness: deleting the
+       first entry of a "#GAINSECONDS:60;" course turns it from SURVIVAL to NONSTOP unless the tag precedes the new
+       first entry; GetCourseType reads only the first loaded entry's gain; a #MODS before an unresolved #SONG lands
+       on the next entry that loads. [TESTED on the retyped loop, consistent with 4 and 5]
+  20.6 FastLoad (section 11.1): with the default FastLoad=true an existing Cache/Courses file is used without
+       comparing the .crs hash (CourseLoaderCRS.cpp 241-254). Whether an overwritten .crs is re-read is therefore
+       [INFERRED] to depend on something else invalidating the cache; in-game check CRS-FL (play a course, save a
+       reorder from another program, restart the game, see which order appears) is OPEN.
