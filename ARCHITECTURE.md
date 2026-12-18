@@ -1,22 +1,62 @@
 # ITGmania architecture
 
-> Status: first published draft, 2026-12-15 (revision 2026-12-15-a).
-> Panel review pending; corrections welcome. Written by Muse from the
-> v1.3.0 source, with the notes in this repository as leads.
+> Status: published draft, revision 2026-12-18-a. Panel-reviewed
+> (Grok, accuracy; ChatGPT-6, cold reader) against revision
+> 2026-12-15-a; their corrections are folded in here. Written by Muse
+> from the v1.3.0 source, with the notes in this repository as leads.
 
 This document describes how ITGmania is put together: what owns what, where
 the entry points are, how data flows, and what will bite an external tool or
 a new contributor. It is written first for people building tools against
 the engine, second for people changing the engine itself.
 
-**Version basis.** Everything here is verified against ITGmania **v1.3.0**,
-commit `8a3bf8884a`, unless a statement says otherwise. The `beta` branch
-has since moved substantially; divergences that would mislead a v1.3.0
-reader are quarantined in the appendix, not woven into the text. Claims
-carry the notes-repo confidence tags where they are not plain readings of
-the code: `[CODE]` read in source, `[INFERRED]` reasoned from code,
-`[UNVERIFIED]` not determined, `[TESTED]`/`[OBSERVED]` run in game.
-Citations name file and class/function, not line numbers.
+**Version basis.** Statements here are checked against ITGmania
+**v1.3.0**, commit `8a3bf8884a`, unless a statement says otherwise; the
+exceptions are tagged where they occur. The `beta` branch has since moved
+substantially; divergences that would mislead a v1.3.0 reader are
+quarantined in Appendix B, not woven into the text. Confidence tags:
+`[CODE]` read in source, `[INFERRED]` reasoned from code, `[UNVERIFIED]`
+not determined, `[TESTED]`/`[OBSERVED]` run in game. In this document —
+unlike the findings notes, where every claim is tagged — a plain statement
+with a file + class/function citation is a `[CODE]` reading, and tags mark
+claims weaker or stronger than that. Citations name file and
+class/function, not line numbers.
+
+## External-tool quick start
+
+If you are building a tool against the game, this is the short version;
+each point links to the section that earns it.
+
+- **There is no single Songs directory.** Content is a virtual filesystem:
+  install tree, per-OS user tree, `AdditionalFolders*` preferences, and
+  `Packages/` ZIPs mounted over each other, most recently mounted winning
+  (§4). On Windows the install root is normally the parent of `Program/`
+  (where the executable lives), user data is `%APPDATA%\ITGmania`, and a
+  `Portable.ini` beside the executable keeps everything in the install
+  tree. The engine records no install location in the registry — a tool
+  that does not know where the executable is must ask the user or search;
+  installer defaults are outside the engine source [UNVERIFIED].
+- **Scores** live in `Save/LocalProfiles/<id>/Stats.xml` (`.xml.gz` when
+  profile compression is on), machine scores in
+  `Save/MachineProfile/Stats.xml`. Songs are keyed by exact-case folder
+  path, charts by steps type + difficulty (Edit charts add description +
+  CRC32) — renaming a folder orphans its scores, re-charting a non-Edit
+  chart keeps them (§8).
+- **Favorites and playlists are not engine data.** They are Simply Love
+  plain-text conventions (`<profile>/favorites.txt`,
+  `<profile>/Playlists/*.txt`) written by theme Lua; another theme need
+  not have them (§8).
+- **The cache is derived, lossy, and can be stale** under FastLoad; the
+  simfile is the original; the running game may differ from both (§5).
+- **Disk lags memory.** Profiles and preferences save at explicit points,
+  preferences at exit; a tool writing beside a running game will be
+  overwritten (§8).
+- **Much of what the player sees is theme, not engine** — screen flow,
+  options presentation, grade bands, favorites, GrooveStats submission
+  (§9–§11). Detailed format references live in this repository's notes:
+  `notes/itgmania_cache_format_spec.txt`,
+  `notes/itgmania_load_memory_findings.txt`,
+  `notes/itgmania_score_matching_findings.txt` (see `INDEX.md`).
 
 ## 1. What ITGmania is
 
@@ -49,7 +89,7 @@ code, and a reader who knows what to ignore can navigate it quickly:
 
 | Path | What it is |
 |---|---|
-| `src/` | The engine: 1,077 files, roughly 280k lines. Flat — subsystems are filename prefixes (`Rage*` platform layer, `Screen*`, `Actor*`, `Song*`, `Lua*`), not directories. The only real subtrees are `src/arch/` and `src/archutils/` (platform drivers: input, sound, lights, windows, memory cards, per-OS code). |
+| `src/` | The engine: 1,077 files, roughly 280k lines. Flat — subsystems are filename prefixes (`Rage*` platform layer, `Screen*`, `Actor*`, `Song*`, `Lua*`), not directories. The main subtrees are `src/arch/` and `src/archutils/` (platform drivers: input, sound, lights, windows, memory cards, per-OS code); `src/RageUtil/` is a small utility subtree and `src/tests/` holds unbuilt legacy tests (§12). |
 | `Themes/` | `_fallback` (594 files: metrics, Lua scripts, graphics, fonts, sounds) plus the Simply Love submodule. |
 | `extern/` | Vendored third-party libraries — GLEW, PCRE, Lua 5.1, libmad, jsoncpp in-tree; FFmpeg, mbedTLS, IXWebSocket, zlib, Ogg/Vorbis, libusb, hidapi, stb, libtomcrypt/math as submodules. Build inputs, not architecture. |
 | `NoteSkins/`, `Songs/`, `Courses/`, `Characters/`, `BGAnimations/`, `BackgroundEffects/`, `BackgroundTransitions/`, `Announcers/` | Shipped content and assets. |
@@ -80,7 +120,9 @@ and the comments there state several of the constraints explicitly.
 Startup proceeds in phases:
 
 1. **Platform and scripting first.** `HOOKS` (`ArchHooks::Create`, crash
-   handling) and then `LUA` (`LuaManager`) are created before anything else,
+   handling) and then `LUA` (`LuaManager`) are created before anything else
+   (`LUADEBUG`, the Lua debugger server, is created here only when
+   `--lua-debugger` is passed, and is null otherwise),
    because preferences, metrics, and theme files can all contain Lua
    expressions that later phases evaluate.
 2. **The virtual filesystem.** `FILEMAN` (`RageFileManager`) mounts the
@@ -152,13 +194,17 @@ them. The build files name 26 of them "Global Singletons"
 (`src/CMakeData-singletons.cmake`); a further ten globals of the same
 character live outside that list. `CommandLineActions` appears in the
 singletons list but is not a singleton — it is a namespace of functions
-called once during startup.
+called once during startup. The ten outside the list are `HOOKS`,
+`FILEMAN`, `LOG`, `SOUNDMAN`, `INPUTMAN`, `SONGINDEX`, `IMAGECACHE`,
+`DISPLAY`, `TEXTUREMAN`, and `MODELMAN`; `SOUND` (`GameSoundManager`) and
+`BOOKKEEPER` are in the CMake list. 25 listed singletons + 10 unlisted =
+the 35 rows below.
 
 | Global | Class | Owns |
 |---|---|---|
 | `HOOKS` | `ArchHooks` | Platform hooks, crash handling, multiple-instance check |
 | `LUA` | `LuaManager` | The single Lua state (§10) |
-| `LUADEBUG` | `LuaDebugManager` | Optional Lua debugger server |
+| `LUADEBUG` | `LuaDebugManager` | Lua debugger server; only with `--lua-debugger`, null otherwise |
 | `FILEMAN` | `RageFileManager` | The virtual filesystem (§4) |
 | `LOG` | `RageLog` | Logging to disk and console |
 | `PREFSMAN` | `PrefsManager` | Preferences (below) |
@@ -278,9 +324,11 @@ the writable set); and finally every `.zip`/`.smzip` found recursively
 under `Packages/`, each mounted at the virtual root
 (`MountTreeOfZips` in `src/StepMania.cpp`). A package can thus shadow
 install and user files alike — that is the point of packages — and two
-packages containing the same path resolve by mount order, not by any
-declared precedence [INFERRED: traversal is a stack walk; same-path
-collision order between packages was not traced]. Directory listings are
+packages containing the same path resolve by mount order — most recently
+mounted wins for reads, the same insert-at-front / first-hit rule as any
+other driver (`RageFileManager::AddFilesystemDriver`) [CODE]. The exact
+recursive walk order of `Packages/` determines which package that is and
+was not re-audited here [UNVERIFIED detail]. Directory listings are
 the union across drivers, de-duplicated case-insensitively, with `._*`
 macOS resource-fork files stripped (`GetDirListing`). Writes are subtler:
 `OpenForWriting` scores each candidate driver by how many path components
@@ -302,7 +350,8 @@ legacy `~/Library/Preferences` and Caches locations; Linux and other Unix
 use `$HOME/.itgmania` (hard-coded lowercase; `HOME` unset falls back to
 `./.itgmania`). The install tree itself is located from the executable:
 on Windows the mount root is the parent of the executable's directory
-(the exe lives in `Program/`), on Unix the executable's directory, on
+(in the normal Windows layout the exe lives in `Program/`; a manually
+arranged install can differ), on Unix the executable's directory, on
 macOS the app bundle's resources for the read-only content. Well-known
 virtual paths are centralised in `src/SpecialFiles.cpp` —
 `Save/Preferences.ini`, `Data/Defaults.ini`, `Data/Static.ini`,
@@ -323,9 +372,9 @@ reported. Wildcards in listings are the driver's own (`*` patterns handled
 by `FilenameDB`, at most two per pattern), not shell globs.
 
 For an external tool, reproducing "the files the game sees" means
-reproducing this stack, in order: install root (parent of `Program/` on
-Windows), portable check, per-OS user root, the six additional-folder
-preferences from the layered `Preferences.ini` (§2 — remembering
+reproducing this stack, in order: install root (normally the parent of
+`Program/` on Windows), portable check, per-OS user root, the six
+additional-folder preferences from the layered `Preferences.ini` (§2 — remembering
 `Data/Static.ini` overrides it), and `Packages/` archives, with
 last-mounted-wins shadowing and case-insensitive matching. A tool that
 reads only `<install>/Songs` will silently miss user-tree songs, additional
@@ -395,6 +444,17 @@ courses and songs, re-runs `InitAll`, then reloads profiles and rejoins.
 only songs not already present. Neither path watches the filesystem; a
 tool that adds songs while the game runs must expect them to appear only
 after one of these explicit reloads
+
+**Which source should a tool trust?** The simfile is the original chart
+and metadata, but may not be what the running game loaded if FastLoad is
+trusting a cache. The cache is an efficient, lossy snapshot of a previous
+load — it carries derived chart statistics the simfile lacks, and can be
+stale. The running game's memory is current and unreachable from disk;
+disk state lags it by up to a session (§8). For library inventory, read
+the simfiles (or the cache, accepting staleness); for "what will the game
+play", only the game knows. Detailed formats:
+`notes/itgmania_cache_format_spec.txt` and
+`notes/itgmania_load_memory_findings.txt` in this repository.
 
 ## 6. Game state and flow
 
@@ -632,17 +692,21 @@ Two neighbouring features are *not* engine persistence, and the boundary
 is load-bearing. Favorites and playlists have no engine format at all —
 no `favorites.txt` handling exists in `src/` [CODE: searched]; they are
 Simply Love conventions (plain-text files in the profile directory)
-written by theme Lua through the profile custom save hook:
+written by theme Lua through the profile custom save hook
+(`<profile>/favorites.txt` and `<profile>/Playlists/*.txt`):
 `Profile::SaveAllToDir` ends by calling the theme's
 `[Profile] CustomSaveFunction`, and load symmetrically calls
 `CustomLoadFunction`. That hook is the sanctioned channel for
 theme-owned per-profile files, and any tool reading favorites is reading
-a theme's format, versioned with the theme, not with the engine. Unlocks
-are the opposite split: definitions come from theme metrics, state is
-derived — `UnlockManager` computes locked/unlocked from the machine
-profile's scores and play counts at load and after reloads, rather than
-storing an unlock flag file [INFERRED: no unlock save path found in
-`UnlockManager`/`Profile`; requirements are evaluated from profile data].
+a theme's format, versioned with the theme, not with the engine (the
+submodule pinned at this engine commit is Simply Love `dd06138`; no
+format-stability promise attaches to it). Unlocks
+are the opposite split: definitions come from theme metrics, and state is
+machine-profile-centric — `UnlockEntry::GetUnlockEntryStatus` consults
+the machine profile's `m_UnlockedEntryIDs` and requirement scores
+(`src/UnlockManager.cpp`), and the unlocked IDs persist in the machine
+profile's `Stats.xml` under `GeneralData/Unlocks/UnlockEntry`
+(`Profile::SaveGeneralDataCreateNode`), not per local profile.
 
 Save points are explicit, never continuous. Player profiles are written
 by the profile-save screen flow (`ScreenProfileSave` →
@@ -655,6 +719,30 @@ the game's memory by up to a session, and must not write profile or
 preference files while the game is running unless it accepts being
 overwritten.
 
+The `Stats.xml` skeleton a score-reading tool needs
+(`Profile::SaveStatsXmlCreateNode`, `SongID::CreateNode`,
+`StepsID::CreateNode`, `HighScoreList::CreateNode`):
+
+```xml
+<Stats>
+  <GeneralData>… <Unlocks><UnlockEntry UnlockEntryID="…"/></Unlocks></GeneralData>
+  <SongScores>
+    <Song Dir="Songs/Pack/SongFolder/">
+      <Steps StepsType="dance-single" Difficulty="Challenge">
+        <HighScoreList>
+          <NumTimesPlayed>…</NumTimesPlayed><LastPlayed>…</LastPlayed>
+          <HighScore>…</HighScore>
+        </HighScoreList>
+      </Steps>
+    </Song>
+  </SongScores>
+  <CourseScores>…</CourseScores><CategoryScores>…</CategoryScores>
+</Stats>
+```
+
+Edit charts add `Description` and `Hash` attributes to `Steps`. The
+matching rules in detail: `notes/itgmania_score_matching_findings.txt`.
+
 | File (virtual path) | Format | Writer | When written |
 |---|---|---|---|
 | `Save/Preferences.ini` | INI, layered over `Data/Defaults.ini` + `Data/Static.ini` | `PrefsManager::SavePrefsToDisk` | exit; some option screens |
@@ -664,7 +752,7 @@ overwritten.
 | `Save/LocalProfiles/<id>/…` (same set) | XML / INI | `Profile::SaveAllToDir` via `SaveProfile` | profile-save flow, event-mode interval, reload |
 | `<profile>/LastGood/…` | copies | `Profile::MoveBackupToDir` | first save after a validated load |
 | `<profile>/Stats.xml.sig`, `DontShare.sig` | signatures | `CryptManager::SignFileToFile` | with stats save, only if `SignProfileData` |
-| `<profile>/favorites.txt`, `Playlists/*.txt` | theme plain text | Simply Love Lua (`CustomSaveFunction`) | with profile save — theme format, not engine |
+| `<profile>/favorites.txt`, `<profile>/Playlists/*.txt` | theme plain text | Simply Love Lua (`CustomSaveFunction`) | with profile save — theme format, not engine |
 | `Cache/index.cache`, per-song cache, image cache | INI index; SSC-format; binary index | `SongCacheIndex`, `Song::SaveToCacheFile`, `ImageCache` | during song load (§5) |
 | `Logs/log.txt` etc. | text | `RageLog` | continuously, if log-to-disk prefs on |
 | `Screenshots/…` | PNG/JPEG | `StepMania::SaveScreenshot` | on screenshot key |
@@ -903,12 +991,12 @@ workflow runs a test suite [CODE: no test/ctest step in any workflow at
 this pin].
 
 That last point deserves emphasis, because it sets expectations for
-changes. `src/tests/` contains six test files (audio readers, file
-readers/errors, threads, timing data, misc) and a README explaining that
+changes. `src/tests/` contains five test `.cpp` files (audio readers, file
+readers/errors, threads, timing data, misc), a header, and a README explaining that
 the test inputs were never committed; nothing in the CMake files
 references them, so they are not built by the normal build at all.
-Verification of a change is therefore: it compiles warning-free on five
-platforms, it is clang-formatted, and a human runs the game. A contributor
+Verification of a change is therefore: it compiles warning-free across
+the configured CI matrix, it is clang-formatted, and a human runs the game. A contributor
 fixing timing, loading, or scoring logic should expect to demonstrate
 behaviour in-game or with a throwaway harness, not to add a unit test to
 an existing suite — there isn't one to add to.
@@ -918,7 +1006,9 @@ Where a change of each common kind goes:
 - **New screen**: class in `src/Screen<Name>.{h,cpp}`, `REGISTER_SCREEN_CLASS`
   in the `.cpp`, files added to `CMakeData-screen.cmake`, and a metrics
   group in `_fallback` (and any theme that wants it) naming the class via
-  `Class=` (§9). Without the metrics group the screen cannot be reached.
+  `Class=` (§9), and theme-flow wiring — some screen's `NextScreen` or
+  branch expression must actually route to it. Registration plus metrics
+  makes a screen instantiable; only the flow makes it reachable.
 - **New actor**: class plus `REGISTER_ACTOR_CLASS`, files in
   `CMakeData-actor.cmake`; theme Lua can then instantiate it by name.
 - **New Lua method**: an `ADD_METHOD` entry in the class's `Luna<T>::Register`
@@ -939,8 +1029,8 @@ Where a change of each common kind goes:
 
 Development happens on `beta`; `release` carries the current release
 (v1.3.0 at this pin) and receives full-release builds. A change aimed
-upstream should be based on `beta` and will be built by CI on all five
-platforms before a human looks at it.
+upstream should be based on `beta` and will be built by CI across the
+configured platform matrix before a human looks at it.
 
 ## Appendix A. ITGmania versus StepMania 5.1
 
@@ -985,7 +1075,7 @@ unless stated.
 - **Chart statistics in the cache** — `#TECHCOUNTS`, `#PEAKNPS`,
   `#NOTEANNOTATIONS`, and `#GROOVESTATSHASH` are written to and read from
   the SSC cache by `NotesWriterSSC`/`NotesLoaderSSC`, so tools reading
-  the cache get derived chart data StepMania never stored. [CODE
+  the cache get derived chart data StepMania never stored. [CODE]
 
 ## Appendix B. Beta divergences that would mislead a v1.3.0 reader
 
