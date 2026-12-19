@@ -1,11 +1,13 @@
 # ITGmania architecture
 
-> Status: published draft, revision 2026-12-19-b. Panel-reviewed
+> Status: published draft, revision 2026-12-19-c. Panel-reviewed
 > (Grok, accuracy; ChatGPT-6, cold reader) against revision
-> 2026-12-15-a; content enumeration (§4–§5) and the cache (§5)
-> deepened from Claude's deep-inspection dispatches 1–2, reference
-> detail in `notes/itgmania_content_enumeration_reference.txt` (enum)
-> and `notes/itgmania_cache_format_spec.txt` (cache). Written by Muse
+> 2026-12-15-a; content enumeration (§4–§5), the cache (§5), and
+> write-side hazards (§4, §8) deepened from Claude's deep-inspection
+> dispatches 1–3, reference detail in
+> `notes/itgmania_content_enumeration_reference.txt` (enum),
+> `notes/itgmania_cache_format_spec.txt` (cache), and
+> `notes/itgmania_write_side_reference.txt` (write). Written by Muse
 > from the v1.3.0 source, with the notes in this repository as leads.
 
 This document describes how ITGmania is put together: what owns what, where
@@ -53,9 +55,10 @@ each point links to the section that earns it.
   not have them (§8).
 - **The cache is derived, lossy, and can be stale** under FastLoad; the
   simfile is the original; the running game may differ from both (§5).
-- **Disk lags memory.** Profiles and preferences save at explicit points,
-  preferences at exit; a tool writing beside a running game will be
-  overwritten (§8).
+- **Disk lags memory.** Profiles and preferences save at explicit points
+  and are rewritten whole from memory. Courses are safe to write while
+  the game runs; profiles, preferences and keymaps are not, and the
+  verdict per file kind is in write:4 (§8).
 - **Much of what the player sees is theme, not engine** — screen flow,
   options presentation, grade bands, favorites, GrooveStats submission
   (§9–§11). Detailed format references live in this repository's notes:
@@ -381,14 +384,27 @@ its own order, lower-cased name order, is kept. Names beginning `._`
 are removed only from listings that return bare names; listings that
 return full paths (song folders, the `Packages/` walk) are not
 stripped. Case-insensitivity applies to ASCII letters only
-(`MakeLower`, `CompareNoCase`), so `É` and `é` are different names. Writes are subtler:
-`OpenForWriting` scores each candidate driver by how many path components
-would have to be created (`RageFileDriver::GetPathValue`) and writes where
-the file's neighbourhood already exists, never behind a driver that
-already has the file — so an edited song file lands beside the original
-rather than in whichever tree mounted last. Three paths are protected
-from Lua and from package extraction (`ProtectPath` in `sm_main`):
-`Data/Defaults.ini`, `Data/Static.ini`, and `Save/Preferences.ini`.
+(`MakeLower`, `CompareNoCase`), so `É` and `é` are different names.
+
+**Where a write lands.** `RageFileManager::OpenForWriting` asks every
+mounted driver for `RageFileDriver::GetPathValue`, the number of path
+components that would have to be created (0 if the file already exists,
+-1 if a component is the wrong kind), and tries drivers lowest value
+first, ties going to the most recently mounted. If the file already
+exists in some driver, drivers ranked below that one are not eligible,
+so the file written is the file that will later be read. Read-only
+mounts (`dirro`, zips) refuse writes and the loop falls through.
+Consequence: an existing file that sits only in a read-only mount that
+outranks the writable trees cannot be saved by the game at all.
+Directory listings used by this rule are the same cached ones used for
+reading (`DirectFilenameDB`, 30 s expiry), so a file a tool wrote
+moments ago may not yet count, and the game sees its own writes
+immediately while an external write surfaces after up to 30 s or a
+Reload (write:1–3). Three paths are protected from Lua and from
+package extraction (`ProtectPath` in `sm_main`): `Data/Defaults.ini`,
+`Data/Static.ini`, and `Save/Preferences.ini` — that stops Lua and
+extraction only; the game's own saves and an outside tool are
+unaffected.
 
 Where the writable trees actually are depends on platform and on
 `Portable.ini`. If that file exists in the install root, the user
@@ -795,11 +811,23 @@ by the profile-save screen flow (`ScreenProfileSave` →
 `GameState::SavePlayerProfiles`), every three stages in event mode
 (`GameState::FinishStage`), and
 before a song reload; the machine profile additionally on service-menu
-actions. Preferences are written at exit and at specific option changes
-(§2). A tool running beside the game therefore sees disk state that lags
-the game's memory by up to a session, and must not write profile or
-preference files while the game is running unless it accepts being
-overwritten.
+actions, and any theme can trigger a save from Lua. Preferences are
+written at exit, at option-screen changes, and at several other UI
+events (§2). A tool running beside the game therefore sees disk state
+that lags the game's memory by up to a session.
+
+**Whole-file rewrite from memory.** Every save point writes the
+complete in-memory state of the file kind: `Profile::SaveAllToDir` for
+profiles, `PrefsManager::SavePrefsToDisk` for preferences (starting
+from an empty `IniFile`, so keys and comments the game does not
+recognise are not preserved), `InputMapper::SaveMappingsToDisk` for
+keymaps, `Bookkeeper::WriteToDisk` for coins. Nothing is merged with
+what is on disk. A tool that edits one of these while the game is open
+will lose its edit at the next save point or at exit. Each file is
+written to `new.<name>.new` and renamed over the target on close
+(`RageFileObjDirect`), so a single file is all-or-nothing; a profile
+save is several files in sequence and is not. Per-file verdicts:
+write:4–6.
 
 The `Stats.xml` skeleton a score-reading tool needs
 (`Profile::SaveStatsXmlCreateNode`, `SongID::CreateNode`,

@@ -1,0 +1,205 @@
+ITGMANIA WRITE-SIDE REFERENCE - WHERE WRITES LAND, WHEN THE GAME NOTICES,
+AND WHAT A TOOL MAY SAFELY WRITE (v1.3.0)
+=========================================================================
+REVISION: 2026-12-19-a | file: notes/itgmania_write_side_reference.txt | prefix: write
+
+FILE STATUS
+ status:     REFERENCE
+ basis:      v1.3.0 (8a3bf8884a), read from source; one Python port of
+             GetPathValue/OpenForWriting run over in-memory mount sets
+             [RAN, Python 3.13.18 - a model of the control flow, not
+             the game]; game not run, Windows not tested, beta NOT diffed
+ topic key:  write-side hazards
+ audience:   external-tool authors (ITGmania Librarian first)
+ read with:  arch:4 (VFS), arch:8 (profiles/preferences); cache:9
+             (cache safe operations); enum:3 (listing expiry)
+ (Created 2026-12-19 from Claude deep-inspection dispatch 3. Line
+  numbers valid for v1.3.0 only.)
+
+Headline: the game never looks at its own files again once it has
+loaded them, and it writes the whole file back from memory. Profiles,
+Preferences.ini and Keymaps.ini are read once, held in memory, and
+rewritten in full from that memory; a tool edit while the game runs is
+not noticed and is lost at the next save or exit. There is no merge.
+Tool-written courses (.crs) are the one file kind safe to write while
+the game runs (noticed only after a reload; a restart under FastLoad
+may still show the old course, cref:20.6). Per-file writes are atomic
+(temp + rename); groups of files are not.
+
+1. OPENFORWRITING AND THE CEILING RULE
+  RageFileManager::OpenForWriting (RageFileManager.cpp ~1093-1180) asks
+  every mounted driver for RageFileDriver::GetPathValue
+  (RageFileDriver.cpp 13-45): the number of path components that would
+  have to be created, 0 if the file exists, -1 if a component is the
+  wrong kind. It stable-sorts, so ties go to the most recently mounted
+  driver, then tries drivers in that order; the first that opens wins.
+  Ceiling rule: if the file exists in any driver, drivers ranking lower
+  in mount order than that driver are not eligible (iMaximumDriver), so
+  the written file is the one that will later be read. Read-only mounts
+  (dirro, zips, the mountpoint dummy) refuse with
+  ERROR_WRITING_NOT_SUPPORTED and the loop falls through [CODE].
+  Trap: an existing file only in a read-only mount that outranks the
+  writable trees cannot be saved by the game at all (returns EEXIST).
+  A tool writing by OS path can write it, but output landing in a tree
+  the game ranks below the read-only copy is shadowed on read
+  (loadmem:7x). ProtectPath (StepMania.cpp 790-792) protects
+  Data/Defaults.ini, Data/Static.ini, Save/Preferences.ini from Lua
+  RageFile:Open WRITE (RageFile.cpp ~355), Lua FILEMAN:Copy
+  (RageFileManager.cpp ~1312) and package extraction (~217) only; the
+  engine's own saves and an outside tool are unaffected [CODE].
+
+2. MOUNT-CONFIGURATION SCENARIOS [RAN model, not the game]
+  Front of the list is highest priority. "Install" is the read-only /
+  mount; "AppData" is the user tree.
+  - New course, default Windows layout: AppData Courses/ (tie at value
+    1, AppData ranks first; install read-only).
+  - New course in a group folder existing only in the install tree:
+    AppData (creates the group folder there).
+  - Overwrite a course in AppData, empty writable additional folder
+    also mounted: AppData (value 0).
+  - Existing course only in a writable additional folder: that folder.
+  - New course in a group existing only in a writable additional
+    folder: that folder (fewest components to create).
+  - New course in a group existing only in a read-only additional
+    folder: refused there, falls through to AppData.
+  - Same course in both a higher-priority writable additional folder
+    and AppData: the additional folder (it would be the one read).
+  - Existing course only in a read-only additional folder outranking
+    the writable trees: NO write succeeds anywhere (ceiling excludes
+    the writable drivers).
+  - A directory occupying the file's name in one driver: that driver
+    is skipped (-1).
+
+3. FILENAME DB STALENESS: WHEN THE GAME NOTICES EXTERNAL WRITES
+  DirectFilenameDB ExpireSeconds = 30 (RageFileDriverDirectHelpers.cpp
+  155); FilenameDB::GetFileSet drops a listing older than that
+  (RageUtil_FileDB.cpp 334-338) and rebuilds on next use. An externally
+  created/deleted file becomes visible to directory listings within
+  30 s of the next access, not instantly; the same stale view feeds
+  GetPathValue, so a just-written file may not yet count for write
+  placement. Zip drivers use ExpireSeconds = -1, never expire;
+  FlushDirCache does nothing for them. FILEMAN->FlushDirCache is called
+  in SongManager::Reload for Songs, Courses, Edits (SongManager.cpp
+  175-178) and after mounting a driver (RageFileManager.cpp 835).
+  Files the game writes through the VFS call CacheFile, so its own
+  writes are visible at once; DirectFilenameDB::CacheFile only updates
+  an already-cached directory [CODE]. Asymmetry: the game sees its own
+  writes immediately, an external write after up to 30 s or a Reload.
+
+4. PER-FILE VERDICTS
+  "Running" = ITGmania process open. "Never safe" = do not write it
+  while running; closed-only, accepting the caveats.
+  - Course .crs new file: SAFE while running; appears after listing
+    expiry (30 s) or Reload [CODE, section 3].
+  - Course .crs overwrite: safe for the file, stale in the game;
+    noticed only after Reload with FastLoad off; restart alone may not
+    show it (cref:11.1, cref:20.6). Treat the course cache as stale.
+  - Save/<profile>/EditCourses/*.crs: AVOID while running; the game
+    rewrites these via its editor (EditCourseUtil::RenameAndSave /
+    RemoveAndDeleteFile, CourseUtil.cpp ~425-450), and deleting one
+    calls LoadMachineProfile(), discarding unsaved in-memory machine
+    data [CODE]. Safe closed.
+  - Playlists/favorites (Simply Love Lua, CustomSaveFunction): NEVER
+    SAFE while running - rewritten from theme in-memory state at every
+    profile save (Profile::SaveAllToDir end, Profile.cpp ~1445-1460).
+    Theme not in the pinned tree: names/formats [UNVERIFIED]. Closed:
+    safe if the Lua loader tolerates the edit [UNVERIFIED].
+  - Profile Stats.xml / Stats.xml.gz: NEVER SAFE while running; loaded
+    once (ProfileManager::LoadProfile, ProfileManager.cpp 182),
+    rewritten whole at every save point; no merge [CODE]. Closed:
+    safe with signing/LastGood/.xml-.gz pairing caveats (section 5).
+  - Editable.ini, Type.ini: NEVER SAFE while running; rewritten from
+    memory at every SaveAllToDir (Profile.cpp ~1540-1567); Type.ini
+    LastPlayedDate becomes "now" on every save [CODE]. Safe closed.
+  - Preferences.ini: NEVER SAFE while running; read at startup
+    (StepMania.cpp 807, 841), written whole from memory by
+    PrefsManager::SavePrefsToDisk at exit (StepMania.cpp 990),
+    option-screen changes (ScreenOptionsMaster.cpp 148) and other UI
+    events; the save starts from an empty IniFile (PrefsManager.cpp
+    559-566), so unknown keys/comments are dropped [CODE]. A
+    debug-overlay action re-reads it at runtime
+    (ScreenDebugOverlay.cpp 1251); no other runtime re-read found.
+    Safe closed; unknown keys disappear at next game exit.
+  - Keymaps.ini: NEVER SAFE while running; written at exit from the
+    InputMapper destructor (InputMapper.cpp 51-53) and mapping
+    screens [CODE]. Safe closed.
+  - Coin.ini, Coins.xml: NEVER SAFE while running (Bookkeeper::
+    WriteToDisk, Bookkeeper.cpp 37, 147-157) [CODE].
+  - Cache files: per cache:9 (deleting one per-song cache safe, the
+    rest closed-only); cache writes use no SLOW_FLUSH, same
+    temp+rename [CODE].
+  - Songs/pack files in place: UNSAFE while running (cache:9, enum:);
+    the game rewrites .ssc for edits (NotesWriterSSC; non-cache saves
+    use SLOW_FLUSH, VFS write rule section 1) [CODE]. Safe closed,
+    then reload.
+  - Packages/*.zip in place: NEVER while running; zip driver never
+    expires its index and refuses writes (ERROR_WRITING_NOT_SUPPORTED,
+    RageFileDriverZip.cpp ~305); replacing a mounted zip leaves a
+    stale index [CODE]/[INFERRED]. Safe closed.
+  - Logs/screenshots: game-written, not a tool surface.
+
+5. SAVE POINTS, SEQUENCES, AND WHO CLOBBERS WHOM
+  Save sites [CODE]: GameState::SavePlayerProfiles (GameState.cpp 631)
+  from ScreenProfileSave::Continue (ScreenProfileSave.cpp 16-18);
+  GameState::FinishStage event mode every 3rd stage (GameState.cpp
+  ~855-863, also saves machine profile); SongManager::Reload before
+  unloading (SongManager.cpp 186-187), LoadMachineProfile() after
+  (232); service-menu actions (ScreenServiceAction.cpp 30-62, 439);
+  Lua GAMESTATE:SaveProfiles() and PROFILEMAN:SaveMachineProfile() /
+  SaveLocalProfile() - any theme can trigger a save. Every one writes
+  the whole in-memory profile.
+  A profile save is a sequence, not one write: Profile::SaveAllToDir
+  (Profile.cpp 1420) writes Type.ini, Editable.ini, Stats.xml or
+  Stats.xml.gz, the stats web page, creates EditCourses/,
+  Screenshots/, Rivals/ (and Songs/ if custom songs on), then runs the
+  theme CustomSaveFunction. Each file atomic; the group is not. Read
+  Stats.xml as the commit point; re-read if size/mtime changes during
+  the read [CODE].
+  Stats forms: Profile::SaveStatsXmlToDir (Profile.cpp ~1489-1530)
+  writes .gz if ProfileDataCompress else .xml, then deletes the other
+  form; a tool-dropped plain Stats.xml beside a compressed profile is
+  deleted at the next save, and vice versa. Loader preference if both
+  exist [UNVERIFIED, not read].
+  LastGood: ProfileManager::SaveProfile (ProfileManager.cpp 383-405)
+  moves previously loaded validated files into LastGood/ once per load
+  before the first save. Traps [CODE]: Profile::MoveBackupToDir
+  (Profile.cpp 2581-2603) moves Stats.xml/.gz only if the matching
+  .sig also exists (signing off = no backup); the .gz branch moves
+  Stats.xml.gz to LastGood/Stats.xml - gzip bytes under an .xml name.
+  Whether the loader copes [UNVERIFIED]; observation, not confirmed
+  defect.
+  Re-reads [CODE]: local profile metadata at startup
+  (ProfileManager::Init -> RefreshLocalProfilesFromDisk,
+  ProfileManager.cpp 154) and on OPT_APPLY_PROFILES option screens
+  (ScreenOptionsMaster.cpp ~118-122); a new profile directory is not
+  seen until refresh/restart. Full profile read at join/load, held
+  until unload. Machine profile at startup and LoadMachineProfile()
+  after song reload, some service actions, and edit-course deletion
+  (CourseUtil.cpp 448; SongManager.cpp 232; ScreenServiceAction.cpp
+  63, 440).
+
+6. ATOMICITY, SLOW_FLUSH, WINDOWS LOCKS
+  RageFileObjDirect writes new.<name>.new in the same directory and
+  renames over the target on close (RageFileDriverDirect.cpp 52-57,
+  destructor 317-390); temp deleted on failure. Single file
+  all-or-nothing; STREAMED mode skips the temp file (no save site uses
+  it). PathUsesSlowFlush (RageFileManager.cpp 1013-1022) adds
+  SLOW_FLUSH (fsync) to every write under Save/ or /Save/, so
+  Preferences, Keymaps, profiles, Coins are fsynced; Courses, Cache
+  and Songs writes are not [CODE]. Multi-file sets (section 5) are not
+  atomic as a group.
+  Windows locks [INFERRED]: os.replace onto a file held open without
+  share-delete fails with a sharing violation; the game opens files
+  briefly, so .crs collisions are unlikely but possible during Reload.
+  Not tested on Windows.
+
+7. OPEN CHECKS (none run; predictions from code)
+  W1 Closed: plain Stats.xml beside Stats.xml.gz, play one stage,
+     which file remains? (section 5)
+  W2 Running: edit Preferences.ini, exit, edit gone? (section 4)
+  W3 Running: drop a new .crs in Courses/<group>/, open course list,
+     wait >30 s, return; compare with Reload Songs. (section 3)
+  W4 AdditionalCourseFoldersReadOnly copy of a course; save over it in
+     the in-game editor - does the save fail? (sections 1-2)
+  W5 Favorites/playlists formats: read the Simply Love tree at its
+     pinned version before stating names/formats. (section 4)
