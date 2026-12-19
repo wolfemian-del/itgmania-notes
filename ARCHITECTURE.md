@@ -1,8 +1,11 @@
 # ITGmania architecture
 
-> Status: published draft, revision 2026-12-18-a. Panel-reviewed
+> Status: published draft, revision 2026-12-19-a. Panel-reviewed
 > (Grok, accuracy; ChatGPT-6, cold reader) against revision
-> 2026-12-15-a; their corrections are folded in here. Written by Muse
+> 2026-12-15-a; content enumeration (§4–§5) deepened from Claude's
+> deep-inspection dispatch 1 against revision 2026-12-18-a, with the
+> reference detail in `notes/itgmania_content_enumeration_reference.txt`
+> (enum). Written by Muse
 > from the v1.3.0 source, with the notes in this repository as leads.
 
 This document describes how ITGmania is put together: what owns what, where
@@ -16,7 +19,8 @@ exceptions are tagged where they occur. The `beta` branch has since moved
 substantially; divergences that would mislead a v1.3.0 reader are
 quarantined in Appendix B, not woven into the text. Confidence tags:
 `[CODE]` read in source, `[INFERRED]` reasoned from code, `[UNVERIFIED]`
-not determined, `[TESTED]`/`[OBSERVED]` run in game. In this document —
+not determined, `[RAN]` executed in an agent sandbox (script and
+version named where used), `[TESTED]`/`[OBSERVED]` run in game. In this document —
 unlike the findings notes, where every claim is tagged — a plain statement
 with a file + class/function citation is a `[CODE]` reading, and tags mark
 claims weaker or stronger than that. Citations name file and
@@ -32,8 +36,9 @@ each point links to the section that earns it.
   `Packages/` ZIPs mounted over each other, most recently mounted winning
   (§4). On Windows the install root is normally the parent of `Program/`
   (where the executable lives), user data is `%APPDATA%\ITGmania`, and a
-  `Portable.ini` beside the executable keeps everything in the install
-  tree. The engine records no install location in the registry — a tool
+  `Portable.ini` in the install root (on Windows the parent of the
+  folder that holds the executable; on Linux the executable's own
+  folder) keeps everything in the install tree. The engine records no install location in the registry — a tool
   that does not know where the executable is must ask the user or search;
   installer defaults are outside the engine source [UNVERIFIED].
 - **Scores** live in `Save/LocalProfiles/<id>/Stats.xml` (`.xml.gz` when
@@ -306,9 +311,13 @@ archive), `mem` (`RageFileDriverMem`, mounted at `/@mem` as a cache), and
 are not mounts; they are `RageFileObj` wrappers layered over an opened file.
 Every driver carries a `FilenameDB` (`src/RageUtil_FileDB.cpp`), a cached
 directory index: listings, existence, and file type are answered from the
-index, not by stating the disk each time, and the index is only refreshed
-when something calls `FlushDirCache` — which is why content added while
-the game runs is invisible until a reload flushes it (§5).
+index, not by stating the disk each time. A real directory's index is
+re-read after 30 seconds (`DirectFilenameDB` sets `ExpireSeconds = 30`;
+`FilenameDB::GetFileSet` discards older file sets on next access) or
+when something calls `FlushDirCache`; a zip archive's index never
+expires and ignores flushes. Content added while the game runs is
+still invisible until a reload, but because the song sweep is one-shot
+(§5), not because of this cache.
 
 Mount order is priority order, reversed. `AddFilesystemDriver` inserts each
 new driver at the front of the list, and reads (`OpenForReading`,
@@ -321,16 +330,58 @@ siblings); the preference-driven additional folders (`AdditionalFolders*`
 at `/`, `AdditionalSongFolders*` at `/Songs`, `AdditionalCourseFolders*`
 at `/Courses`, comma-separated real paths, read-only set mounted before
 the writable set); and finally every `.zip`/`.smzip` found recursively
-under `Packages/`, each mounted at the virtual root
-(`MountTreeOfZips` in `src/StepMania.cpp`). A package can thus shadow
-install and user files alike — that is the point of packages — and two
-packages containing the same path resolve by mount order — most recently
-mounted wins for reads, the same insert-at-front / first-hit rule as any
-other driver (`RageFileManager::AddFilesystemDriver`) [CODE]. The exact
-recursive walk order of `Packages/` determines which package that is and
-was not re-audited here [UNVERIFIED detail]. Directory listings are
-the union across drivers, de-duplicated case-insensitively, with `._*`
-macOS resource-fork files stripped (`GetDirListing`). Writes are subtler:
+under `Packages/`, each mounted at the virtual root. A package can thus
+shadow install and user files alike — that is the point of packages.
+
+`MountTreeOfZips` (`src/StepMania.cpp`) runs once, from `sm_main`, after
+the additional-folder mounts. It is an explicit stack walk of the
+virtual `Packages/` tree: in each directory it mounts every `*.zip`,
+then every `*.smzip` (each in case-insensitive name order, skipping
+anything `IsAFile` rejects), then lists the subdirectories, including
+any a just-mounted archive contributed, and pops the **last** one first.
+Each mount goes to the front of the driver list, so the archive mounted
+last wins: the highest priority belongs to the last-named archive in the
+first-listed subfolder's deepest folder, the lowest to the first `.zip`
+directly under `Packages/`. The walk runs over the merged virtual tree,
+so `Packages/Foo.zip` in the install and user trees is one name, mounted
+once from the higher-priority copy. Nothing runs it again:
+`SongManager::Reload` flushes directory caches,
+`RageFileDriverZip::FlushDirCache` does nothing, and a pack archive
+added or removed while the game runs takes effect at the next launch.
+Archives mount at `/`, so a pack is visible only if its entries are
+stored as `Songs/<Pack>/<Song>/...` from the archive root. Per-entry
+rules (flags, raw-byte names, duplicates, parse limits): loadmem:7x,
+enum:4. Do not confuse this with installing an `.smzip`
+(`ScreenInstallOverlay::InstallSmzip`): that mounts the archive
+temporarily, copies every file out to the matching virtual path, and
+unmounts, leaving loose files and no mounted archive.
+
+The additional-folder lists come from the first preference read, in
+`PrefsManager`'s constructor, so they depend only on install
+`Data/Defaults.ini`, user `Save/Preferences.ini` (section `Options`)
+and install `Data/Static.ini`, read in that order, with `Static.ini`
+last. The deprecated `AdditionalFolders`, `AdditionalSongFolders` and
+`AdditionalCourseFolders` keys overwrite the matching `...Writable`
+value after the last layer (`PrefsManager::TranslateDeprecatedFlags`).
+Within a list, `MountFolders` mounts entries in the order written, so
+**later entries outrank earlier ones**, and read-only lists mount before
+writable ones, `/` mounts before `/Songs`. Values are not trimmed
+(`IniFile::ReadFile` trims only the key, and `split` drops only empty
+pieces), and a value ending in `\` is a line continuation, so the next
+line is appended to it. A mount root that does not exist is created
+(`RageFileDriverDirect::Remount`), for `dirro` as well as `dir`, so
+after one launch "the folder exists" is not evidence the user created
+it. The per-OS mount stack and the 17 user-data folder names: enum:1.
+
+Directory listings are the union across drivers
+(`RageFileManager::GetDirListing`): when two or more drivers return
+entries the combined list is sorted and de-duplicated with an
+ASCII-only case-insensitive comparison; with one contributing driver
+its own order, lower-cased name order, is kept. Names beginning `._`
+are removed only from listings that return bare names; listings that
+return full paths (song folders, the `Packages/` walk) are not
+stripped. Case-insensitivity applies to ASCII letters only
+(`MakeLower`, `CompareNoCase`), so `É` and `é` are different names. Writes are subtler:
 `OpenForWriting` scores each candidate driver by how many path components
 would have to be created (`RageFileDriver::GetPathValue`) and writes where
 the file's neighbourhood already exists, never behind a driver that
@@ -363,7 +414,7 @@ Path handling is forgiving in specific ways. Every path is normalised
 (`NormalizePath`): backslashes become slashes, `.` and `dir/..` components
 collapse (`CollapsePath` in `src/RageUtil.cpp`), a leading slash is added
 if missing, and attempts to escape above the root are rejected in
-listings. Matching is case-insensitive at every level — mountpoints
+listings. Matching is ASCII-case-insensitive at every level — mountpoints
 (`LoadedDriver::GetPath`), directory-index entries (`FilenameDB` lowercases
 names), and listing de-duplication — even on case-sensitive filesystems,
 so `songs/pack/song/` and `Songs/Pack/Song/` are the same virtual path,
@@ -376,7 +427,7 @@ reproducing this stack, in order: install root (normally the parent of
 `Program/` on Windows), portable check, per-OS user root, the six
 additional-folder preferences from the layered `Preferences.ini` (§2 — remembering
 `Data/Static.ini` overrides it), and `Packages/` archives, with
-last-mounted-wins shadowing and case-insensitive matching. A tool that
+last-mounted-wins shadowing and ASCII-case-insensitive matching. A tool that
 reads only `<install>/Songs` will silently miss user-tree songs, additional
 folders, and packaged content, and will read shadowed files the game
 never sees
@@ -414,7 +465,24 @@ thread pool sized by `std::thread::hardware_concurrency`. Workers claim
 song indexes atomically and call `Song::LoadFromSongDir`; post-processing
 that is not thread-safe happens back on the main thread as songs complete.
 Groups left with no loaded songs are dropped before `AddGroup` registers
-the survivors and resolves series banners; `.include` files in a group
+the survivors and resolves series banners. What the loader drops, in
+order (`SongManager::LoadSongDir`, `Song::LoadFromSongDir`): entries
+hidden by an `ignore-` marker (a directory named `ignore-X` hides itself
+and `X`, per real mount; the comment in
+`DirectFilenameDB::PopulateFileSet` says `.ignore`, the code implements
+the `ignore-` prefix); group and song folders whose names *end* in
+`CVS`, `.svn` or `.hg`; `._` names from bare-name listings; a pack that
+holds a loose `.mp3`/`.oga`/`.ogg`/`.wav` in its own folder (lower-case
+extensions only; the whole pack is skipped); song folders with neither
+a chart file nor a sound file; songs whose music file does not resolve
+(`has no music; ignored`); and packs left with no songs. Separately,
+the `DisabledSongs` preference marks listed songs disabled after the
+sweep. The song cache is written *before* the music check and is never
+pruned, so `Cache/Songs` can describe songs the game does not list: the
+cache records `#HASMUSIC:0;`. Load order is group names in
+case-sensitive byte order, then song folders in case-insensitive order;
+the wheel then applies its own sort. Full table: enum:5–6. `.include`
+files in a group
 folder add songs by reference from elsewhere in the tree
 (`SongManager::LoadGroupSymLinks`). Courses then load from `/Courses` via
 `CourseLoaderCRS`.

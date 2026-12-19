@@ -1,0 +1,343 @@
+ITGMANIA CONTENT ENUMERATION REFERENCE - REVISION: 2026-12-19-a
+FILE STATUS: REFERENCE; basis v1.3.0 8a3bf8884a; beta NOT diffed
+ topic key: how the game builds its song list (mount stack, preferences, ZIPs, filters, order, case)
+ audience: external-tool authors (ITGmania Librarian first)
+ read with: arch:4, arch:5; loadmem:7p, 7x (zip driver rules), 7y (sort key)
+ see also: cref:20 (course file scanning)
+Source: Claude deep-inspection dispatch 1 (2026-12-18), folded by Muse.
+Line numbers are valid for v1.3.0 only. Tags: [CODE] read in source,
+[INFERRED] reasoned from code, [UNVERIFIED] not determined, [RAN]
+executed in an agent sandbox, [TESTED]/[OBSERVED] run in game.
+
+CONTENTS
+ 1. Mount stack per OS
+ 2. Preference layering and parsing
+ 3. Listing and merge primitives
+ 4. Packages walk
+ 5. Filters: what the loader drops
+ 6. Ordering
+ 7. Case and stored spelling
+ 8. Cache versus enumeration
+ 9. Open in-game checks
+
+================================================================
+1. MOUNT STACK PER OS
+
+Lowest priority first (mount order); highest priority is the reverse,
+because AddFilesystemDriver inserts at the front and reads take the
+first hit [CODE].
+
+Step  Windows (non-portable)              Linux                  macOS
+0     mountpoints driver at /; mem at     same                   same
+      /@mem (constructor)
+1     dirro parent of the exe's folder    dirro exe's folder     dirro exe's folder
+      at /                                at /                   at /
+2     (portable only, if /Portable.ini    (portable) same,       dirro bundle
+      exists under step 1) dir            exe folder             Resources/<N> at
+      <root>/<N> at /<N>, 17 names                               /<N>, 12 names plus
+                                                                 /Data; optional
+                                                                 bundled
+                                                                 StepMania.smzip
+                                                                 zip at /;
+                                                                 (portable) dir
+                                                                 <exe folder>/<N>
+3     (non-portable) dir                  dir $HOME/.itgmania/   dir ~/Library/
+      %APPDATA%\ITGmania\<N> at /<N>,     <N> (./.itgmania if    Application Support/
+      17 names                            HOME unset)            ITGmania/<N>;
+                                                                 legacy migration
+                                                                 first
+4     Preferences read (first time)       same                   same
+5-10  AdditionalFoldersReadOnly (dirro, /), ...Writable (dir, /),
+      AdditionalSongFoldersReadOnly (dirro, /Songs), ...Writable
+      (dir, /Songs), AdditionalCourseFolders* (/Courses); within each
+      list, entries in the order written
+11    MountTreeOfZips("Packages/")        same                   same
+12    Preferences read again (Data/Static.ini etc. may now come from
+      new mounts; mounts are not redone)
+
+The 17 user-data names (Windows, Linux, macOS user tree): Announcers,
+BGAnimations, BackgroundEffects, BackgroundTransitions, Cache,
+CDTitles, Characters, Courses, Downloads, Logs, NoteSkins, Packages,
+Save, Screenshots, Songs, RandomMovies, Themes. Data/ is not among
+them, so Data/Defaults.ini and Data/Static.ini come only from the
+install root (the macOS bundle adds /Data) [CODE].
+
+Effective priority for a file under Songs/<Pack>/<Song>/ on Windows,
+highest first: Packages archives (reverse mount order) ->
+AdditionalSongFoldersWritable (later entries first) ->
+AdditionalSongFoldersReadOnly -> AdditionalFoldersWritable/Songs ->
+AdditionalFoldersReadOnly/Songs -> %APPDATA%\ITGmania\Songs ->
+<install root>\Songs. Priority is per file, not per folder
+(loadmem:7p).
+
+Every mounted driver that is a real directory carries the ignore-
+rule (section 5, F1) and the 30-second listing expiry (section 3);
+the zip drivers do neither [CODE].
+
+Windows Portable.ini check is DoesFileExist("/Portable.ini") against
+the install root, the parent of the directory holding the executable
+(GetMountDir, ArchHooks_Win32Static.cpp); Portable.ini beside
+Program/ITGmania.exe is in the wrong folder. On Linux, beside the
+executable is right [CODE].
+
+================================================================
+2. PREFERENCE LAYERING AND PARSING
+
+The additional-folder lists come from the first preference read, in
+the PrefsManager constructor, before any additional folder is
+mounted, so they depend only on install Data/Defaults.ini, user
+Save/Preferences.ini (section Options), install Data/Static.ini,
+read in that order, Static.ini last [CODE]. The deprecated
+AdditionalFolders / AdditionalSongFolders / AdditionalCourseFolders
+keys overwrite the matching ...Writable value after the last layer
+(PrefsManager::TranslateDeprecatedFlags) [CODE]. Within a list,
+MountFolders mounts entries in the order written, so later entries
+outrank earlier ones; read-only lists mount before writable ones;
+/ mounts before /Songs [CODE].
+
+Parsing rules a tool must reproduce (IniFile::ReadFile, split):
+- Only the [Options] section is read from Preferences.ini, unless
+  Data/Type.txt or --Type names another section
+  (GetPreferencesSection) [CODE].
+- The key is trimmed; the value is not. "...= D:\A" yields " D:\A".
+- split(..., true) drops empty pieces only; nothing is trimmed, so
+  "D:\A, D:\B" yields "D:\A" and " D:\B" [CODE].
+- A value ending in a backslash is a line continuation: the
+  backslash is removed and the next line appended. A drive root
+  "E:\" therefore glues the following setting onto the value and
+  that setting never exists [CODE].
+- A mount root that begins with a space is passed to Mount as is;
+  Remount calls CreateDirectories on it (which can create stray
+  folders) and the driver lists nothing [CODE call chain; on-disk
+  Windows result INFERRED].
+- A root that does not exist is created (RageFileDriverDirect::
+  Remount, dir and dirro alike) [CODE].
+
+================================================================
+3. LISTING AND MERGE PRIMITIVES
+
+- GetDirListing: when two or more drivers return entries the
+  combined list is sorted and de-duplicated with CompareNoCase;
+  with one contributing driver its own order is kept, which is the
+  driver's std::set<File> order (File::operator< compares lname,
+  the ASCII-lower-cased name, byte-wise) [CODE]. For ASCII names
+  the two agree; for non-ASCII see section 7.
+- Names beginning ._ are removed only from listings that return
+  bare names (StripMacResourceForks); listings with bReturnPathToo
+  (song folders, the Packages walk, series-banner listing) return
+  entries starting with /, so the strip never fires [CODE].
+- Mask semantics: at most two * wildcards, no ?, a trailing /
+  means *, leaf-name only unless bReturnPathToo [CODE].
+- A real directory's file set is cached per folder and re-read
+  after 30 seconds (DirectFilenameDB ExpireSeconds = 30;
+  FilenameDB::GetFileSet discards older sets on next access) or on
+  FlushDirCache. A zip's never expires (NullFilenameDB
+  ExpireSeconds = -1) and FlushDirCache is a no-op [CODE].
+- IsADirectory/IsAFile use GetFileType, which stops at the first
+  mount that has the name: a name that is a file in a
+  higher-priority root and a directory in a lower one is a file
+  [CODE].
+
+================================================================
+4. PACKAGES WALK
+
+MountTreeOfZips (StepMania.cpp, static) is called once, from
+sm_main, after the six MountFolders calls and before the second
+ReadPrefsFromDisk [CODE]. The only other Mount("zip", ...) callers
+are the macOS bundled StepMania.smzip (ArchHooks_MacOSX.mm) and
+ScreenInstallOverlay (temporary, below) [CODE, grep of src/].
+
+Walk [CODE]: stack seeded with Packages/; pop; skip unless
+IsADirectory; GetDirListing(path + "/*.zip", zips, false, true)
+then "/*.smzip" into the same vector (the second call sorts/dedups
+only its own new entries, so .smzip always follows all .zip);
+mount each entry passing IsAFile at /; then GetDirListing(path +
+"/*", dirs, true, true) pushes subdirectories AFTER this level's
+archives are mounted, so subfolders contributed by a just-mounted
+archive are walked too. pop_back takes the last listed
+subdirectory first.
+
+Mount order is therefore a pre-order walk with children visited in
+reverse listing order; priority is the reverse of mount order.
+Example: Packages/ holding A.zip B.zip C.smzip, X/P.zip,
+X/Y/Q.zip, Z/R.zip mounts A, B, C, R, P, Q; priority highest first
+is Q, P, R, C, B, A.
+
+Same relative Packages/ path in several roots is one name and one
+mount: RageFileManager::Mount unmounts a same type/root/mountpoint
+first, CompareNoCase on all three (loadmem:7x) [CODE].
+
+Lifecycle: a mounted archive's listing is fixed at mount time.
+SongManager::Reload and LoadAdditions only call FlushDirCache and
+InitAll; neither re-runs MountTreeOfZips. A pack archive added or
+removed while the game runs takes effect at the next launch
+[CODE]. Archives mount at /, so a pack is visible only if entries
+are stored as Songs/<Pack>/<Song>/... from the archive root.
+
+A corrupt archive: the RageFileDriverZip constructor discards
+Load()'s return value, so Mount succeeds with whatever entries
+were parsed (nothing if no end record) [CODE; loadmem:7x]. A zip
+inside a mounted zip is reachable by the walk [CODE for the walk;
+opening one through the zip driver INFERRED].
+
+Install path, not to be confused: ScreenInstallOverlay::
+InstallSmzip mounts an .smzip temporarily at /@temp-zip/, copies
+every file out (except *.ctl) to the matching virtual path, then
+unmounts [CODE]. That leaves loose files, normally under user-data
+Songs/; it does not leave a mounted archive.
+
+Verification: Claude's line-by-line Python port of MountTreeOfZips
+agreed with the Librarian's find_package_archives on 400 random
+Packages/ trees, 0 mismatches [RAN, Python 3.13.18, Linux sandbox;
+compares the Librarian with a port of the source, not the game].
+
+Per-entry rules (flags, raw-byte names, duplicates, parse limits):
+loadmem:7x. This file does not copy them.
+
+================================================================
+5. FILTERS: WHAT THE LOADER DROPS
+
+In the order the loader applies them [CODE unless marked]:
+
+F1 ignore- marker. A directory entry whose lower-cased name begins
+   ignore- hides itself and the sibling named by the rest of the
+   name, case-insensitively (DirectFilenameDB::PopulateFileSet,
+   RageFileDriverDirectHelpers.cpp). Every directory level, real
+   directories only (dir/dirro), per mount; zip entries never
+   filtered. The comment says .ignore suffix; the code implements
+   an ignore- prefix.
+F2 Group/song names ending CVS (any case), .svn (exact case), or
+   .hg (any case) are dropped; the test is on the end of the name,
+   so "Remix CVS" goes too (StripCvsAndSvn/CVSOrSVN, RageUtil.cpp;
+   applied in LoadSongDir; toggle:7f).
+F3 Names starting ._ dropped only when the listing returns bare
+   names (section 3). A directory named ._X inside a pack is a
+   song-folder candidate.
+F4 A pack with a loose file whose extension is exactly mp3, oga,
+   ogg or wav directly in the pack folder: whole pack skipped,
+   warning "appears to be a song folder"
+   (SongManager::SanityCheckGroupDir). Extension compared
+   case-sensitively to lower-case literals, so INTRO.MP3 does not
+   trigger it. Directories count too.
+F5 A pack with zero loaded songs is dropped (Group deleted). If
+   the total song count is 0, LoadSongDir returns early.
+F6 A song folder with no SSC/SMA/SM/DWI and no sound file is not
+   a song (Song::LoadFromSongDir). No chart but a sound file: a
+   blank song is created. BMS/KSF are not parsed in v1.3.0.
+F7 A song without a usable music file is not loaded ("has no
+   music; ignored"). The cache file is written before this check
+   and records #HASMUSIC:0; (section 8).
+F8 Directories only for group and song lists; ./.. skipped;
+   broken symlinks skipped on Unix; hidden/system attributes are
+   NOT filtered on Windows. A .git folder inside a pack is a song
+   candidate and fails F6.
+
+Post-enumeration: InitSongsFromDisk calls LoadEnabledSongsFromPref
+after LoadSongDir; the DisabledSongs preference (; -separated song
+IDs, SongManager.cpp g_sDisabledSongs) marks matches disabled via
+Song::SetEnabled(false); they stay in m_pSongs [CODE]. Which
+screens honour GetEnabled() was not traced [UNVERIFIED].
+
+================================================================
+6. ORDERING
+
+Three orders tools mix up: VFS listing order, load order, wheel
+order [CODE unless marked].
+
+- VFS primitive: one driver returns lname byte order; several
+  drivers return a CompareNoCase sort after de-duplication.
+- LoadSongDir: group list sorted with SortRStringArray
+  (CompareNoCase), then put into a local std::map keyed
+  case-sensitively; the load loop iterates that map. Net pack load
+  order is byte order of the stored spelling (Zebra < _Pack <
+  alpha). Song folders within a pack: SortRStringArray on the full
+  /Songs/Pack/Song strings (case-insensitive). AddGroup appends to
+  m_sSongGroupNames in load order. m_mapNameToGroup is an
+  unordered_map with exact-case keys; m_mapSongGroupIndex uses a
+  case-insensitive comparator (SongManager.h).
+- Songs load in parallel but the main thread consumes results in
+  index order, so m_pSongs order is deterministic (arch:5,
+  loadmem:7p).
+- Wheel order is separate: CompareSongPointersByGroupAndTitle
+  (SongUtil.cpp) orders by MakeSortString of the pack's sort title
+  (Pack.ini SortTitle, else folder name), then pack folder name,
+  then CompareSongPointersByTitle. That MusicWheel uses exactly
+  this comparator for its default group sort was not traced
+  [UNVERIFIED].
+- Non-ASCII [INFERRED]: CompareNoCase calls tolower(s[i]) on char.
+  Where char is signed (MSVC, x86 GCC) bytes >= 0x80 compare as
+  negative and sort before ASCII; single-driver lname order
+  compares unsigned and sorts them after. ARM Linux char is
+  unsigned. Not run.
+
+================================================================
+7. CASE AND STORED SPELLING
+
+Matching ignores case for ASCII letters only: MakeLower/
+CompareNoCase use per-byte tolower in the C locale (StdString.h).
+É and é are different names to the VFS [CODE].
+
+- One driver cannot hold two names differing only in ASCII case:
+  FileSet::files is a std::set<File> ordered by lname; insert
+  keeps the first inserted. On Linux the first readdir returns
+  survives, the other is invisible [CODE; effect on a
+  case-sensitive FS INFERRED]. Windows cannot have the situation
+  on disk.
+- Across drivers the merged list is std::sort + unique with
+  CompareNoCase; the surviving spelling is whichever sorts first
+  among equals. Small ranges are normally insertion-sorted (stable
+  in practice, highest-priority mount's spelling wins), larger
+  ranges are not [INFERRED, implementation-defined; MSVC build].
+- Pack spelling comes from the group listing, song spelling from
+  the per-pack listing (Song::LoadFromSongDir takes m_sGroupName
+  and m_sSongName from the path string) [CODE]. That spelling is
+  baked into the song path and therefore its score key (arch:8).
+- Windows manifest sets activeCodePage UTF-8
+  (archutils/Win32/StepMania.in.manifest) and the VFS uses narrow
+  FindFirstFile/_open macros, so names are UTF-8 on a build that
+  embeds it [INFERRED: shipped binary's manifest not checked].
+
+================================================================
+8. CACHE VERSUS ENUMERATION
+
+The cache is never pruned. The only bulk removal is
+SongCacheIndex::ReadCacheIndex on a cache-version mismatch; the
+only per-song removal is Song::ReloadFromSongDir (editor path)
+[CODE; Remove call sites in Song.cpp, SongManager.cpp,
+SongCacheIndex.cpp, ImageCache.cpp checked, full tree not].
+Deleted songs keep cache files [INFERRED].
+
+The cache file is written before the music check (F7) and records
+#HASMUSIC:0; for songs the game then drops. Cache/Songs can
+therefore describe songs the game does not list, for three distinct
+reasons: deleted since caching, dropped by a filter the cache does
+not record (F1, F2, F4, DisabledSongs), and no-music. A cache
+reader that wants "what the wheel shows" must check #HASMUSIC and
+account for the rest; arch:5 covers FastLoad trust generally.
+
+================================================================
+9. OPEN IN-GAME CHECKS
+
+None run; predictions from the code. Each run converts [CODE] to
+[TESTED].
+
+N1 ignore-: Songs/TestPack/Song B and Songs/TestPack/ignore-Song B.
+   Predicted: neither appears. Repeat with ignore-TestPack and
+   TestPack.
+N2 Suffix: pack folder "Test CVS", song folder Tune.hg. Predicted:
+   neither loads.
+N3 Sanity check: loose intro.mp3 in a pack folder. Predicted:
+   pack skipped, warning in Log.txt. Then INTRO.MP3: predicted
+   not skipped.
+N4 No music: chart with missing music file. Predicted: not in the
+   wheel; cache file exists with #HASMUSIC:0;.
+N5 ZIP lifecycle: copy a pack ZIP into Packages/ while the game
+   runs, Reload Songs. Predicted: nothing. Restart: appears.
+   Delete it and Reload: still listed until restart.
+N6 Preference parsing: AdditionalSongFoldersWritable=D:\A, D:\B
+   with one pack in each. Predicted: only A's pack loads (a stray
+   folder may be created next to the game, named from the
+   space-prefixed path).
+N7 Trailing backslash: AdditionalSongFoldersWritable=E:\Songs\
+   followed by a harmless preference line. Predicted: folder not
+   mounted as written, following setting lost. Throwaway profile.
