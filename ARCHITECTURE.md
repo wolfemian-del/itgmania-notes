@@ -1,11 +1,11 @@
 # ITGmania architecture
 
-> Status: published draft, revision 2026-12-19-a. Panel-reviewed
+> Status: published draft, revision 2026-12-19-b. Panel-reviewed
 > (Grok, accuracy; ChatGPT-6, cold reader) against revision
-> 2026-12-15-a; content enumeration (§4–§5) deepened from Claude's
-> deep-inspection dispatch 1 against revision 2026-12-18-a, with the
-> reference detail in `notes/itgmania_content_enumeration_reference.txt`
-> (enum). Written by Muse
+> 2026-12-15-a; content enumeration (§4–§5) and the cache (§5)
+> deepened from Claude's deep-inspection dispatches 1–2, reference
+> detail in `notes/itgmania_content_enumeration_reference.txt` (enum)
+> and `notes/itgmania_cache_format_spec.txt` (cache). Written by Muse
 > from the v1.3.0 source, with the notes in this repository as leads.
 
 This document describes how ITGmania is put together: what owns what, where
@@ -438,7 +438,10 @@ The content model has four nouns. A **Group** is a pack: one folder under
 `/Songs`, described by an optional `Pack.ini` (display/sort/translit
 titles, banner, sync offset, and the v1.3.0 additions `Series` and
 `SeriesBanner`; the file is ignored unless `[Group] Version` is non-empty).
-A **Song** is one song folder inside a group, holding metadata, timing,
+Pack data (`Pack.ini`, series) is never cached: `Group` has no cache
+path and `Song::LoadFromSongDir` applies the pack's sync offset after
+loading, so cached times in a song's cache file exclude the pack offset
+(cache:11). A **Song** is one song folder inside a group, holding metadata, timing,
 file references (music, banner, background), and its charts. A **Steps**
 is one chart: steps type (e.g. `dance-single`), difficulty, meter,
 description/chart name, its own `TimingData` where it diverges from the
@@ -488,22 +491,33 @@ folder add songs by reference from elsewhere in the tree
 `CourseLoaderCRS`.
 
 Per song, `Song::LoadFromSongDir` decides between cache and source. With
-FastLoad on (the default) a valid per-song cache file — SSC format,
-metadata and chart headers but no note data — is loaded through the SSC
-loader and the simfile is never opened; the directory hash check that
-validates the cache only runs when FastLoad is *off*, so under FastLoad a
-stale cache is trusted until something invalidates it. On a cache miss the
-simfile is parsed by `NotesLoader::LoadFromDir`, which dispatches by
-format priority — SSC, then SMA, then SM, then DWI — and the result is
-written back to the cache (`Song::SaveToCacheFile`), indexed by
-`SongCacheIndex` (`SONGINDEX`, index file `Cache/index.cache`, mapping song
-path to directory hash). Banner/background
-images go through `ImageCache` similarly. The practical consequences for
-tools are significant: the cache is a derived, lossy projection of the
-simfiles (it is what the Librarian reads), it can be stale relative to
-edited simfiles under FastLoad, and deleting it is always safe — the
-engine rebuilds it — while editing it is not a supported way to change
-anything.
+FastLoad on (the default) it looks only for a per-song cache file under
+`Cache/Songs` (named from the song folder path; SSC format, metadata and
+chart headers but no note data) and opens it; it does not touch the song
+folder's files, so the cache is trusted even after the simfile, music or
+whole pack content has changed. The validity check, a hash of the
+folder's file times and sizes compared with the number stored in
+`Cache/index.cache`, runs only when FastLoad is off. The in-game *Reload
+Songs* screen turns FastLoad off for the length of the reload, so that
+screen is how a stale cache is refreshed from inside the game
+(`ScreenReloadSongs`, `SongManager::Reload`; theme metric
+`OnlyLoadAdditions` defaults false in `_fallback`, other themes
+[UNVERIFIED]). On a cache miss the simfile is parsed by
+`NotesLoader::LoadFromDir`, which dispatches by format priority — SSC,
+then SMA, then SM, then DWI — and the result is written back to the
+cache (`Song::SaveToCacheFile`), indexed by `SongCacheIndex`
+(`SONGINDEX`). Banner/background images go through `ImageCache`
+similarly. Nothing ever removes cache files for songs that no longer
+exist: a deleted song's cache file stays on disk indefinitely, and a
+song folder whose simfile was deleted but which still exists keeps
+loading from its cache under FastLoad. For a tool, the safe operations
+are deleting a cache file (the game rebuilds it from the simfile; the
+engine does this itself in `Song::ReloadFromSongDir`) and leaving it
+alone; editing one is believed by the game but unsupported, and
+`index.cache` must not be deleted or edited on its own, because a
+missing version number makes the game wipe the whole cache (detail and
+the operation table: cache:7–9). The cache spec's basis is the
+writer/loader source; no real cache file has been inspected for it.
 
 Reloading is wholesale. `SongManager::Reload` saves machine and player
 profiles first (scores reference songs), unjoins players, frees all

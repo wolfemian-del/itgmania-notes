@@ -1,5 +1,5 @@
 ITGMANIA COURSE (.crs) FORMAT - REFERENCE FROM SOURCE (supported / unsupported behaviour)
-REVISION: 2026-12-15-a | file: notes/itgmania_course_format_reference.txt | prefix: cref
+REVISION: 2026-12-19-a (20.6 CRS-FL source answer; prior 2026-12-15-a) | file: notes/itgmania_course_format_reference.txt | prefix: cref
 
 FILE STATUS
   Status:     ACTIVE; OPEN-CHECKS. Read-only code analysis plus one synthetic parser test. In-game checks (section 16) 2026-10-30:
@@ -509,6 +509,10 @@ FILE STATUS
        first entry; GetCourseType reads only the first loaded entry's gain; a #MODS before an unresolved #SONG lands
        on the next entry that loads. [TESTED on the retyped loop, consistent with 4 and 5]
   20.6 FastLoad (section 11.1): with the default FastLoad=true an existing Cache/Courses file is used without
-       comparing the .crs hash (CourseLoaderCRS.cpp 241-254). Whether an overwritten .crs is re-read is therefore
-       [INFERRED] to depend on something else invalidating the cache; in-game check CRS-FL (play a course, save a
-       reorder from another program, restart the game, see which order appears) is OPEN.
+       comparing the .crs hash (CourseLoaderCRS.cpp 241-254). Source answer (2026-12-19, cache dispatch):
+       CourseLoaderCRS::LoadFromCRSFile uses the Cache/Courses copy when it exists and FastLoad is on; with
+       FastLoad off it re-reads when GetHashForFile(.crs) differs from the stored hash. So an overwritten .crs
+       is re-read after an in-game Reload Songs/Courses (which turns FastLoad off, cache:8) and NOT after a
+       plain restart [CODE]. A damaged course cache copy drops the course with no fallback to the .crs [CODE].
+       In-game check CRS-FL (play a course, save a reorder from another program, restart, see which order
+       appears; then Reload) remains OPEN.

@@ -1,13 +1,18 @@
 ITGMANIA SONG CACHE FILE FORMAT - SPEC FOR THE FEATURE EXTRACTOR (v1.3.0)
 =========================================================================
-REVISION: 2026-11-22-a | file: notes/itgmania_cache_format_spec.txt
+REVISION: 2026-12-19-a | file: notes/itgmania_cache_format_spec.txt | prefix: cache
 
 FILE STATUS
  status:     REFERENCE
  basis:      v1.3.0; written from the writer/loader source, no real cache inspected
- topic key:  cache-format
+ topic key:  cache-format; cache as a data source (sections 7-12)
+ audience:   external-tool authors (ITGmania Librarian first)
+ read with:  arch:5; enum:8 (cache versus enumeration)
  read when:  writing or debugging tools/difficulty/extract_chart_features.py or any cache parser
  see also:   notes/itgmania_difficulty_rating_writeup.txt (writeup); tools/difficulty/extract_chart_features.py
+ (Sections 7-12 added 2026-12-19 from Claude deep-inspection dispatch 2;
+  sections 1-6 unchanged in numbering so existing citations keep working.
+  Line numbers valid for v1.3.0 only.)
  (FILE STATUS block added 2026-10-31; the original header follows unchanged.)
 Basis: itgmania/itgmania tag v1.3.0 src/, read 2026-10-09. No real cache file
        was inspected (no build here); everything is from the writer/loader
@@ -16,15 +21,15 @@ Used by: extract_chart_features.py (stage 2).
  
 1. WHERE THE FILES ARE
   - One cache file per SONG: Cache/Songs/<song dir with every "/" replaced by
-    "_">, NO extension. Example: song dir "Songs/MyPack/My Song/" ->
+    "_">, NO extension. Example: song dir "/Songs/MyPack/My Song/" ->
     Cache/Songs/Songs_MyPack_My Song [CODE: SongCacheIndex::GetCacheFilePath,
     Song::GetCacheFilePath]. Pack names containing "_" make the filename
     ambiguous, so do not derive the pack from the filename.
   - Cache/index.cache is a separate index (directory hashes); not needed. Also
     Cache/Courses/ (courses, ignore) and image caches (ignore).
   - Files exist only for songs the game has loaded with the cache enabled.
-    Whether a stale cache file for a deleted song stays on disk was not
-    checked [UNVERIFIED].
+    A stale cache file for a deleted song stays on disk indefinitely;
+    nothing prunes it [CODE, section 8].
  
 2. FILE LAYOUT [CODE: NotesWriterSSC::Write, WriteGlobalTags, GetSSCNoteData]
   Plain text, SSC tag syntax "#NAME:value;", values may span lines.
@@ -39,7 +44,7 @@ Used by: extract_chart_features.py (stage 2).
      #PEAKNPS #NOTEANNOTATIONS #GROOVESTATSHASH #GROOVESTATSHASHVERSION
      #STEPFILENAME, then "// end step cache tags". There is no note data.
   Pack name: #SONGFILENAME is song dir + file name (Song.cpp ~380), e.g.
-  "Songs/MyPack/My Song/song.sm"; the PACK is its 2nd path component
+  "/Songs/MyPack/My Song/song.sm" [INFERRED exact text]; the PACK is its 2nd path component
   [INFERRED from the assignment; not seen in a real file]. For songs from
   additional folders the path still reads "Songs/<pack>/..." (engine notes 7p).
  
@@ -149,9 +154,199 @@ Used by: extract_chart_features.py (stage 2).
     type Invalid (Steps.cpp:286-300; comment: forward compatibility, so editing a simfile with a future style does not delete
     those steps). Song::AddSteps puts them in m_UnknownStyleSteps instead of m_vpSteps / m_vpStepsByType
     (Song.cpp:1829-1841), so they are kept for rewriting but are not in the normal chart lists [CODE].
-    Consequence for readers of the cache: whether unknown-style steps are written to the cache file was NOT read
-    (Song.cpp 1266 and 1305 iterate m_UnknownStyleSteps) [UNVERIFIED]; check: put a chart with an invented #STEPSTYPE in a test
-    pack, reload, and look for it in the Cache/Songs file.
+    Unknown-style steps ARE written to the cache file: Song::SaveToSSCFile appends m_UnknownStyleSteps
+    for cache writes, #STEPSTYPE carrying the raw string [CODE, section 11; closed 2026-12-19].
   - The families kb7, ez2, para, beat, pop'n, maniax and others older StepMania builds had are not in this table [CODE].
     "para" -> "para-single" is handled separately for profile loading (score_matching:4).
   - "Versus" is a play style over dance-single charts, not a #STEPSTYPE; not re-read in this pass [UNVERIFIED].
+
+7. FILE NAME, COLLISIONS AND INDEX KEY (added 2026-12-19, Claude dispatch 2)
+  The per-song cache file is Cache/Songs/<name>, where <name> is the song
+  directory path with its leading and trailing "/" dropped and every "/"
+  and every byte in {C0, C1, F5-FF} (the invalid UTF-8 bytes in the
+  `invalid` string of SongCacheIndex::GetCacheFilePath) replaced by "_".
+  No extension [CODE: SongCacheIndex.cpp 41-67]. Song directories begin
+  with "/" (score:2, SongID::FromSong), so a song's file is
+  Songs_<Pack>_<Song>. The index key (Cache/index.cache, section [Cache])
+  is the whole directory path with "=" removed
+  (SongCacheIndex::MangleName) [CODE].
+  The file name is not injective: /Songs/A_B/C/ and /Songs/A/B_C/ both
+  map to Songs_A_B_C [RAN: the verbatim GetCacheFilePath body compiled
+  with g++ 13.3.0 on Linux, Python harness 3.13.18]; their index keys
+  differ. Effect in the game when two songs collide [INFERRED, not run
+  in game]: both call SaveToCacheFile, the last writer wins, and under
+  FastLoad both load that one file, including its #SONGFILENAME and
+  #STEPFILENAME, so one song's charts take note data from the other's
+  simfile. With FastLoad off both pass the hash test (each folder's hash
+  matches its own index line), so in-game Reload does not repair it.
+  Rule for tools: take a song's path from #SONGFILENAME or from the
+  index.cache key, never from the file name.
+
+8. THE LOAD DECISION, INTEGRITY, AND THE DIRECTORY HASH
+  What the game checks, in order [CODE: Song.cpp 300-352,
+  SongCacheIndex.cpp 87-148, SSCLoader::LoadFromSimfile]:
+  1. index.cache [Cache] CacheVersion equals 232 at startup, else every
+     cache file is wiped (section 9).
+  2. The per-song cache file exists (DoesFileExist; real-folder listings
+     can lag up to 30 s, enum:3).
+  3. Only when FastLoad is OFF: GetHashForDirectory(songDir) equals the
+     number stored in index.cache for that song path.
+  4. The file opens (LoadFromSimfile returns false only when it cannot
+     open the file; otherwise the engine silently reparses the source).
+  5. After loading, a blank title, or blank music with no keysounds,
+     runs TidyUpData(false) to repair title and file names only; the
+     charts still come from the cache.
+  What it never notices [CODE unless marked]: simfile deleted but folder
+  kept (song stays in the wheel under FastLoad; opening a chart then
+  fails reading note data [INFERRED via Steps::Decompress]); music file
+  deleted after caching (#HASMUSIC/#MUSIC from cache, HasMusic not
+  re-evaluated); pack replaced in place at the same folder names (old
+  content until a reload); .edit files added/removed (LoadEditsFromSongDir
+  runs only on the parse path; cached edits appear as ordinary charts);
+  cache file truncated/damaged (no checksum, no end marker; MsdFile::
+  ReadBuf accepts an unterminated final value; a file that opens is
+  accepted); cache file hand-edited (validity judged on the source
+  folder, never the cache file; survives Reload Songs); index entry and
+  file disagreeing (index unread for songs under FastLoad); NeverCacheList
+  set after caches exist (consulted only in Song::SaveToCacheFile, so
+  existing caches are still read); orphans (never enumerated, never
+  touched, persist indefinitely); two songs sharing one cache file
+  (section 7). Pack.ini/Series changes are not a cache matter at all
+  (section 11).
+  Reload: ScreenReloadSongs reads theme metric OnlyLoadAdditions
+  (_fallback/metrics.ini sets it false; bundled Simply Love does not
+  override it [CODE grep of Themes/; other themes UNVERIFIED]). With it
+  false, SongManager::Reload(false) sets FastLoad false for the whole
+  reload, re-runs InitAll, restores it [CODE: SongManager.cpp 176-260,
+  ScreenReloadSongs.cpp 70-80]. That catches content changes inside the
+  song folder. It does not catch a missing/edited cache file with an
+  unchanged source folder, a collision, or orphans. ScreenInstallOverlay
+  also calls Reload(false). With OnlyLoadAdditions true, LoadAdditions
+  runs instead: FastLoad stays as configured, already-loaded songs
+  (SongID lookup) are skipped, new folders load, an existing pack's
+  Pack.ini is not re-read, nothing is removed [CODE].
+  Directory hash: GetHashForDirectory(dir) = GetHashForString(dir) plus
+  the sum over every entry GetDirListing(dir + "*", ..., false) returns
+  (files and subfolders, one level) of GetHashForFile(entry)
+  [CODE: RageFileManager.cpp 1287-1300]. Per entry, FileSet::GetFileHash
+  returns unsigned(hash) + unsigned(size), hash being mtime: seconds on
+  Linux/macOS, low 32 bits of FILETIME on Windows
+  [CODE: RageUtil_FileDB.cpp 108-115, RageFileDriverDirectHelpers.cpp].
+  Order- and name-independent: renaming a file without changing size or
+  mtime is invisible even with FastLoad off; subfolder contents are seen
+  only through the subfolder's own mtime. A missing index entry reads as
+  0, which never matches a real hash [CODE].
+
+9. SAFE OPERATIONS FOR TOOLS
+  All [CODE] unless marked; game not running unless stated.
+  - Delete one Cache/Songs/<name>: safe. Next load parses the simfile
+    and writes a fresh cache; the engine does exactly this itself in
+    Song::ReloadFromSongDir. Scores are keyed by song path and chart
+    identity in Stats.xml, not by the cache. If the simfile is gone but
+    the folder remains, the song disappears (the ghost is removed).
+  - Delete one while the game runs: nothing until a reload; a stale
+    listing then fails to open it and falls back to source files. Safe.
+  - Delete all of Cache/Songs/ (keep index.cache): safe; full reparse
+    next start. The index is not consulted under FastLoad.
+  - Delete Cache/index.cache alone: NOT "just the index". No CacheVersion
+    reads as -1, not 232, so EmptyDir removes every file directly in
+    Cache/, Cache/Songs/, Cache/Courses/ and the theme's image-cache
+    folders. Total rebuild, not data loss.
+  - Edit index.cache while the game runs: silent no-op; the game holds
+    it in memory and rewrites it at the end of every sweep
+    (InitSongsFromDisk -> SaveCacheIndex). Do not edit it.
+  - Edit index.cache before launch (drop an entry): under FastLoad
+    unread for songs; with FastLoad off a missing entry hashes as 0 and
+    that song reparses. Safe, pointless.
+  - Edit a per-song cache file's content: trusted under FastLoad and
+    survives Reload Songs (validity hashes the source folder). Unsupported:
+    changed #STEPSTYPE/#DIFFICULTY/#DESCRIPTION changes chart identity and
+    scores stop matching [INFERRED consequence, score:4]; a wrong
+    #STEPFILENAME breaks play. Do not do it.
+  - Write a new cache file ("regenerate"): the game checks only existence
+    and openability; fields a tool cannot reproduce (radar, tech counts,
+    NPS, annotations, GrooveStats hash) would be invented. Do not. The
+    only safe writer is the game: delete and let it rebuild.
+  - new.<name>.new in Cache/Songs/: the game's in-flight temp file
+    (section 10). Delete only when the game is closed.
+  - Your own file in Cache/: deleted on a cache-version change. Keep
+    tool state outside Cache/.
+  9.2 Orphan-detection rules for a future cleanup (the dangerous part is
+  deciding, not deleting):
+  1. Never read the song path from the file name (section 7); use
+     #SONGFILENAME or the index.cache key.
+  2. Test the full mount model (enum:1, enum:4): virtual /Songs/... can
+     come from Songs/, AdditionalSongFolders*, or a Packages/ ZIP. A
+     Songs/-only check calls every Additional/ZIP song an orphan.
+  3. Absent is not gone: missing mount roots are created empty at
+     startup (enum:1), so an unplugged Additional drive looks empty.
+     Refuse or skip that root when a configured root is missing/empty.
+  4. The orphan test is "would the game enumerate this folder", not
+     "does the simfile exist". Folder kept + simfile deleted is a ghost,
+     a separate category, not an orphan.
+  5. Delete only regular files that parse as cache files; temp files
+     and user files are not orphans.
+  Read-only first version categories: orphan (folder not enumerated),
+  ghost (enumerated, no simfile/music), unreadable (does not parse).
+  Only orphan is a deletion candidate. Deleting orphans is also a
+  correctness fix: a restored folder at the same path would otherwise
+  resurrect its old cache under FastLoad.
+
+10. TOOL-AUTHOR TRAPS
+  - new.<cachename>.new files appear while the game writes (MakeTempFilename,
+    rename in the RageFileObjDirect destructor; NotesWriterSSC::Write omits
+    SLOW_FLUSH for cache writes) and may remain after a crash. Skip any
+    file named new.*.new [CODE; RAN: a name-ignoring parser reads it as a
+    full duplicate].
+  - Parse tolerant: no checksum, no end marker; a file cut anywhere
+    parses as a shorter file [CODE: MsdFile::ReadBuf,
+    SSCLoader::LoadFromSimfile].
+  - Do not write into Cache/ (section 9).
+  - #HASMUSIC:0 marks a song the game dropped ("has no music; ignored"),
+    written because the cache is saved before the music check [CODE].
+  - Cached times exclude the pack sync offset; read Pack.ini (section 11).
+  - .edit charts in the song folder appear as ordinary charts with
+    #STEPFILENAME pointing at the .edit file [INFERRED for the value];
+    profile Edits/ charts are not in the song cache; autogenerated charts
+    are never cached [CODE: Song::SaveToSSCFile].
+  - NeverCacheList groups write no cache and no index entry, but an
+    existing cache is still read [CODE].
+
+11. WHAT THE CACHE CONTAINS AND OMITS (additions to sections 2-6)
+  Omitted: note data (no #NOTES; #STEPFILENAME points at the simfile or
+  .edit file notes are read from); autogenerated charts; profile-loaded
+  charts; pack name (derive from #SONGFILENAME), mount provenance,
+  enabled state (DisabledSongs; #SELECTABLE is stored, wheel handling
+  not traced); all Pack.ini/Series data. Group has no cache reference
+  (grep -ci cache Group.cpp Group.h = 0); LoadSongDir builds every Group
+  before loading songs and Song::LoadFromSongDir applies the pack sync
+  offset after the cache read, so #OFFSET/#FIRSTSECOND/#LASTSECOND are
+  without pack offset (GetFirstSecondNoOffset/GetLastSecondNoOffset)
+  [CODE]. Editing Pack.ini therefore takes effect at the next load even
+  with a valid cache.
+  Written but easy to misread: #SONGFILENAME with leading "/" [INFERRED
+  exact text, section 2]; #HASMUSIC/#HASBANNER as at parse time; #VERSION
+  rewritten to the current format version (original simfile version
+  lost); title/banner/background after TidyUpData, so empty #JACKET:
+  means none found [CODE: NotesWriterSSC::WriteGlobalTags, Write,
+  GetSSCNoteData]. Unknown-style charts ARE written (SaveToSSCFile
+  appends m_UnknownStyleSteps for cache writes), #STEPSTYPE carrying the
+  raw string [CODE] - closing the section 6 [UNVERIFIED].
+
+12. OPEN CHECKS (none run; predictions from code)
+  N1 Open one real Cache/Songs file: #SONGFILENAME leading "/"?, the
+     "// cache tags:" lines, #HASMUSIC, line endings, #STEPFILENAME last
+     per chart. (Closes this file's "no real cache inspected" limit.)
+  N2 Cache/index.cache: [Cache], CacheVersion=232, /Songs/Pack/Song/=N lines.
+  N3 Ghost: copy a song folder, start, delete simfile only, restart -
+     song still shown? Reload Songs/Courses - vanishes?
+  N4 Stale: change a meter in a copied .ssc, restart (old?), Reload (new?).
+  N5 Collision: Songs/ZZtest_A/Song1/ and Songs/ZZtest/A_Song1/ - one
+     Songs_ZZtest_A_Song1 cache file? Which song does each folder show?
+  N6 Delete only index.cache, start: log "Cache format is out of date.
+     Deleting all cache files.", Cache/Songs/ emptied?
+  N7 Hand-edit a cache #TITLE: restart shows it? Reload still shows it?
+  N8 Course cache (cref CRS-FL): overwrite a .crs order; restart old or
+     new? Reload old or new?
+  N9 Orphan survives: delete a copied song folder, Reload, cache file and
+     index line still present?

@@ -1,7 +1,7 @@
 ITGMANIA: HOW A STEPFILE IS MATCHED TO A SCORE IN A PROFILE
 FILE STATUS
  Status:     NEW 2026-10-25, ACTIVE read-only findings. Nothing built or run (Claude cannot run the game).
- Revision:   2026-10-25-b | file: notes/itgmania_score_matching_findings.txt
+ Revision:   2026-12-19-a (cache revalidation corrected; prior 2026-10-25-b) | file: notes/itgmania_score_matching_findings.txt
  Basis:      engine v1.3.0 (8a3bf8884a). Beta NOT checked.
  Topic key:  score  (cite as "score:3" etc.)
  Read when:  questions about renaming/moving/editing songs and keeping scores; Stats.xml; edit charts.
@@ -105,8 +105,9 @@ Tags: [CODE] read in source  [INFERRED] reasoned, not tested  [UNVERIFIED]  [TES
    online. Profile score storage uses SongID/StepsID only. [CODE for Profile; GS usage not re-read this session.]
 
 7. OTHER EFFECTS OF EDITING A SIMFILE (not identity)
- - The song cache (Cache/Songs) is keyed by folder path and revalidated by a directory hash (mtime + size);
-   editing a file forces a re-parse, not a new song identity. [CODE: Song.cpp:307-314]
+ - The song cache (Cache/Songs) is keyed by folder path and revalidated by a directory hash (mtime + size)
+   only when FastLoad is off; under the default FastLoad an edited file does NOT force a re-parse until an
+   in-game Reload Songs (which turns FastLoad off) or a cache deletion (cache:8). [CODE: Song.cpp cache-hit decision]
  - Songs moved between packs: new SongID (path includes the pack folder). Old Stats.xml entries remain.
  - Other per-song profile data (last played, favorites) probably use the same SongID. [INFERRED: only
    Profile::m_SongHighScores read.] Course scores use a different key [UNVERIFIED; not read].
