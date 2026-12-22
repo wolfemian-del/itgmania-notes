@@ -1,5 +1,5 @@
 ITGMANIA COURSE (.crs) FORMAT - REFERENCE FROM SOURCE (supported / unsupported behaviour)
-REVISION: 2026-12-21-a (6.9 SONGSELECT drop rules, section 5 group-random pieces; prior 2026-12-19-a 20.6 CRS-FL source answer; prior 2026-12-15-a) | file: notes/itgmania_course_format_reference.txt | prefix: cref
+REVISION: 2026-12-21-b (6.8 play-time index skip; prior 2026-12-21-a: 6.9 SONGSELECT drop rules, section 5 group-random pieces; prior 2026-12-19-a 20.6 CRS-FL source answer; prior 2026-12-15-a) | file: notes/itgmania_course_format_reference.txt | prefix: cref
 
 FILE STATUS
   Status:     ACTIVE; OPEN-CHECKS. Read-only code analysis plus one synthetic parser test. In-game checks (section 16) 2026-10-30:
@@ -131,6 +131,11 @@ FILE STATUS
   6.6 DIFFICULTY: invalid names are logged and skipped; if all are invalid the entry has no difficulty filter.
   6.7 MODS=: keywords showcourse/noshowcourse/nodifficult only (NO award; use GAINLIVES). Rest = mod string as in #SONG.
   6.8 If no song matches, the entry is skipped (documented). #MODS before it attach to it.
+      Same skip at play time when the chosen index (BEST/WORST/... or SORT= n-1) is not below the number of matches,
+      even though the parser accepted the entry [CODE Course.cpp GetTrailUnsorted ("iChooseIndex < vSongAndSteps.size()",
+      counts matching STEPS), GetTrailUnsortedEndless (">= vpSongs.size()", counts SONGS)]. E.g. SORT=TopGrades,99 with
+      10 songs parses, then does not play [INFERRED]. GetCourseType still reads the parsed m_vEntries[0] [CODE].
+      Observation, not a confirmed defect [INFERRED]: GetTrailUnsorted bounds by steps count but indexes the song list.
   6.9 Everything that drops the WHOLE entry (all return false) [CODE CourseLoaderCRS.cpp ParseCourseSongSelect,
       ParseCommaSeparatedList, ParseRangedValue, SetCourseSongSort; RAN 2026-12-21, compiled v1.3.0 parser text with
       stubbed song data, sandbox harness not committed]:
