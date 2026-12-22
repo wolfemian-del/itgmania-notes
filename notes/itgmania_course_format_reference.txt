@@ -1,5 +1,5 @@
 ITGMANIA COURSE (.crs) FORMAT - REFERENCE FROM SOURCE (supported / unsupported behaviour)
-REVISION: 2026-12-19-a (20.6 CRS-FL source answer; prior 2026-12-15-a) | file: notes/itgmania_course_format_reference.txt | prefix: cref
+REVISION: 2026-12-21-a (6.9 SONGSELECT drop rules, section 5 group-random pieces; prior 2026-12-19-a 20.6 CRS-FL source answer; prior 2026-12-15-a) | file: notes/itgmania_course_format_reference.txt | prefix: cref
 
 FILE STATUS
   Status:     ACTIVE; OPEN-CHECKS. Read-only code analysis plus one synthetic parser test. In-game checks (section 16) 2026-10-30:
@@ -91,6 +91,9 @@ FILE STATUS
 5. #SONG:<song>:<chart>:<mods>;  (ParseCourseSong 387-555)  [CODE; most of this is course:10.4]
   field 1: Pack/Song (either slash), bare folder or title, "*", "Pack/*", BEST<n>, WORST<n>, GRADEBEST<n>, GRADEWORST<n>.
            Missing song -> entry skipped, course flagged incomplete (pref HideIncompleteCourses, default false, hides it).
+  field 1 group random: any other value ending "*" is split on / and \ with empty pieces dropped. Not exactly 2 pieces
+           (e.g. Pack/a/b*) logs "invalid" but does NOT skip: it loads secret with no group limit if the FIRST piece is an
+           existing group. "/Pack/a*" is 2 pieces (normal group pick). [CODE ParseCourseSong; RAN 2026-12-21]
   field 2: difficulty word (old-style synonyms, Difficulty.cpp 55-77) or meter "lo..hi" / "n" (official METER).
            Invalid text -> 3..6 and a log line.
   field 3: comma list. Four keywords are removed and acted on: showcourse, noshowcourse, nodifficult, awardN
@@ -128,6 +131,16 @@ FILE STATUS
   6.6 DIFFICULTY: invalid names are logged and skipped; if all are invalid the entry has no difficulty filter.
   6.7 MODS=: keywords showcourse/noshowcourse/nodifficult only (NO award; use GAINLIVES). Rest = mod string as in #SONG.
   6.8 If no song matches, the entry is skipped (documented). #MODS before it attach to it.
+  6.9 Everything that drops the WHOLE entry (all return false) [CODE CourseLoaderCRS.cpp ParseCourseSongSelect,
+      ParseCommaSeparatedList, ParseRangedValue, SetCourseSongSort; RAN 2026-12-21, compiled v1.3.0 parser text with
+      stubbed song data, sandbox harness not committed]:
+      - a piece that is not exactly two parts (6.1; empty parts are ignored, so GAINSECONDS==30 is valid).
+        "#SONGSELECT:;" and a trailing ":" are dropped; "#SONGSELECT;" (no colon at all) LOADS.
+      - TITLE/GROUP/ARTIST/GENRE list with no items, e.g. GROUP=, .
+      - METER/BPMRANGE/DURATION: no values ("-"), more than two, or first > last (6.5).
+      - SORT: not exactly two comma parts, unknown name, or (best/worst sorts only) index-1 > installed song count.
+        Names: Randomize MostPlays FewestPlays TopGrades LowestGrades best worst gradebest gradeworst, any case.
+      Unknown keys and invalid DIFFICULTY names do NOT drop it.
 
 7. #MODS (timed attacks)  (ParseCourseMods 340-385)  [CODE + TESTED]
   7.1 Syntax that works. Each ":"-piece is split at "=": TIME=s, LEN=s, END=s, MODS=list. A piece WITHOUT "=" is
