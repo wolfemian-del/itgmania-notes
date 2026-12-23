@@ -1,5 +1,5 @@
 ITGMANIA COURSE (.crs) FORMAT - REFERENCE FROM SOURCE (supported / unsupported behaviour)
-REVISION: 2026-12-21-b (6.8 play-time index skip; prior 2026-12-21-a: 6.9 SONGSELECT drop rules, section 5 group-random pieces; prior 2026-12-19-a 20.6 CRS-FL source answer; prior 2026-12-15-a) | file: notes/itgmania_course_format_reference.txt | prefix: cref
+REVISION: 2026-12-23-a (21 course files on disk: score keys, rename/delete, hidden names; prior 2026-12-21-b: 6.8 play-time index skip; prior 2026-12-21-a: 6.9 SONGSELECT drop rules, section 5 group-random pieces; prior 2026-12-19-a 20.6 CRS-FL source answer; prior 2026-12-15-a) | file: notes/itgmania_course_format_reference.txt | prefix: cref
 
 FILE STATUS
   Status:     ACTIVE; OPEN-CHECKS. Read-only code analysis plus one synthetic parser test. In-game checks (section 16) 2026-10-30:
@@ -534,3 +534,22 @@ FILE STATUS
        plain restart [CODE]. A damaged course cache copy drops the course with no fallback to the .crs [CODE].
        In-game check CRS-FL (play a course, save a reorder from another program, restart, see which order
        appears; then Reload) remains OPEN.
+
+21. RENAMING AND DELETING COURSE FILES (added 2026-12-23 for Proposal 0040; v1.3.0 8a3bf8884a; source read, nothing run in game)
+  21.1 Course scores in Stats.xml are keyed by CourseID = the course path without the leading "/" (autogen: full
+       title) (CourseUtil.cpp, CourseID::FromCourse/CreateNode). Lookup by path ignores case
+       (SongManager::GetCourseFromPath). A renamed file therefore starts without visible scores; a file later given
+       the old name inherits them. [CODE]
+  21.2 Profile::LoadCourseScoresFromNode: an unresolved path is re-attached to the first course whose path ENDS with
+       the old file name (no "/" boundary): "Stamina.crs" matches "Hard Stamina.crs". [CODE]
+  21.3 HighScoreList::LoadFromNode calls Init(), so a re-attached entry read after the target's own entry replaces
+       that trail's list, and the next save writes the result. [CODE for the replace; loss INFERRED, not tested]
+       Check: play courses "Stamina" and "Hard Stamina" on a test profile, delete Stamina.crs, restart, view Hard
+       Stamina records (back up Stats.xml first).
+  21.4 Cache/Courses is keyed by path, so a new file under a previously used path is served from the old cache while
+       FastLoad is on (20.6, 11.1; CalculateRadarValues runs on every uncached load, CourseLoaderCRS.cpp 214-221).
+       [CODE; visible effect INFERRED]
+  21.5 The install folder is mounted at "/" (ArchHooks::MountInitialFilesystems), so <install>/Courses is part of
+       /Courses beside the user-data Courses folder. [CODE]
+  21.6 Listings drop "._*" names, and a file "ignore-NAME" hides itself and NAME
+       (RageFileDriverDirectHelpers.cpp ignore-marker block; its comment describes a different ".ignore" suffix). [CODE]
