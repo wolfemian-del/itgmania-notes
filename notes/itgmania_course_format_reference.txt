@@ -1,5 +1,5 @@
 ITGMANIA COURSE (.crs) FORMAT - REFERENCE FROM SOURCE (supported / unsupported behaviour)
-REVISION: 2026-12-23-a (21 course files on disk: score keys, rename/delete, hidden names; prior 2026-12-21-b: 6.8 play-time index skip; prior 2026-12-21-a: 6.9 SONGSELECT drop rules, section 5 group-random pieces; prior 2026-12-19-a 20.6 CRS-FL source answer; prior 2026-12-15-a) | file: notes/itgmania_course_format_reference.txt | prefix: cref
+REVISION: 2026-12-23-b (21.6 match ignores case; prior 2026-12-23-a: 21 course files on disk: score keys, rename/delete, hidden names; prior 2026-12-21-b: 6.8 play-time index skip; prior 2026-12-21-a: 6.9 SONGSELECT drop rules, section 5 group-random pieces; prior 2026-12-19-a 20.6 CRS-FL source answer; prior 2026-12-15-a) | file: notes/itgmania_course_format_reference.txt | prefix: cref
 
 FILE STATUS
   Status:     ACTIVE; OPEN-CHECKS. Read-only code analysis plus one synthetic parser test. In-game checks (section 16) 2026-10-30:
@@ -552,4 +552,5 @@ FILE STATUS
   21.5 The install folder is mounted at "/" (ArchHooks::MountInitialFilesystems), so <install>/Courses is part of
        /Courses beside the user-data Courses folder. [CODE]
   21.6 Listings drop "._*" names, and a file "ignore-NAME" hides itself and NAME
-       (RageFileDriverDirectHelpers.cpp ignore-marker block; its comment describes a different ".ignore" suffix). [CODE]
+       (RageFileDriverDirectHelpers.cpp ignore-marker block; its comment describes a different ".ignore" suffix). Both matches use the lower-cased name, so they ignore
+       case (RageUtil_FileDB.h, File::SetName). [CODE]
