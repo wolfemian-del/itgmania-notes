@@ -1,5 +1,5 @@
 ITGMANIA COURSE (.crs) FORMAT - REFERENCE FROM SOURCE (supported / unsupported behaviour)
-REVISION: 2026-12-27-b (22.2 previous-song removal counts charts; prior 2026-12-27-a: 22.1 beta recheck, 22.4 leading whitespace, 22.5 check steps; prior 2026-12-26-a: 22: ranked/random picks at play time and in the course cache; 6.8 points to 22; prior 2026-12-24-a: 21.6 corrected: "._" course files are listed; prior 2026-12-23-b: 21.6 match ignores case; prior 2026-12-23-a: 21 course files on disk: score keys, rename/delete, hidden names; prior 2026-12-21-b: 6.8 play-time index skip; prior 2026-12-21-a: 6.9 SONGSELECT drop rules, section 5 group-random pieces; prior 2026-12-19-a 20.6 CRS-FL source answer; prior 2026-12-15-a) | file: notes/itgmania_course_format_reference.txt | prefix: cref
+REVISION: 2026-12-27-c (22.6 dropped entries are lost in the course cache; prior 2026-12-27-b: 22.2 previous-song removal counts charts; prior 2026-12-27-a: 22.1 beta recheck, 22.4 leading whitespace, 22.5 check steps; prior 2026-12-26-a: 22: ranked/random picks at play time and in the course cache; 6.8 points to 22; prior 2026-12-24-a: 21.6 corrected: "._" course files are listed; prior 2026-12-23-b: 21.6 match ignores case; prior 2026-12-23-a: 21 course files on disk: score keys, rename/delete, hidden names; prior 2026-12-21-b: 6.8 play-time index skip; prior 2026-12-21-a: 6.9 SONGSELECT drop rules, section 5 group-random pieces; prior 2026-12-19-a 20.6 CRS-FL source answer; prior 2026-12-15-a) | file: notes/itgmania_course_format_reference.txt | prefix: cref
 
 FILE STATUS
   Status:     ACTIVE; OPEN-CHECKS. Read-only code analysis plus one synthetic parser test. In-game checks (section 16) 2026-10-30:
@@ -586,3 +586,10 @@ FILE STATUS
        Checks: (a) show a "*" entry under a NEW course name with the game closed, start and look, restart and
        look again (an already cached path is not re-read at restart, 20.6); (b) on a small library, play a
        non-repeat course with a meter-range BEST rank between the song and chart counts (back up first).
+  22.6 An entry that ParseCourseSong drops (BEST/WORST index > installed songs, missing group, missing fixed song)
+       is absent from the loaded Course, and LoadFromCRSFile (281-288) then writes the cache from the surviving
+       entries only (CourseWriterCRS::Write loops m_vEntries), when m_RadarCache is non-empty. That cache is used
+       under FastLoad, and with FastLoad off while the .crs hash is unchanged (242-254), so installing the songs or
+       pack later does not restore the entry. No cache is written if every entry was dropped. [CODE]
+       Recovery: delete the Cache/Courses file, or change the .crs and Reload Songs/Courses. [INFERRED]
+       Check: a course with one fixed song plus a pick from an absent pack; load, add the pack, restart and Reload.
