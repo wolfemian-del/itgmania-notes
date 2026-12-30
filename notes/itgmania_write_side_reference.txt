@@ -1,7 +1,8 @@
 ITGMANIA WRITE-SIDE REFERENCE - WHERE WRITES LAND, WHEN THE GAME NOTICES,
 AND WHAT A TOOL MAY SAFELY WRITE (v1.3.0)
 =========================================================================
-REVISION: 2026-12-19-a | file: notes/itgmania_write_side_reference.txt | prefix: write
+REVISION: 2026-12-30-a (favorites/playlists verdicts from Simply Love
+5.9.0 source; Stats loader preference; prior 2026-12-19-a) | file: notes/itgmania_write_side_reference.txt | prefix: write
 
 FILE STATUS
  status:     REFERENCE
@@ -99,11 +100,25 @@ may still show the old course, cref:20.6). Per-file writes are atomic
     RemoveAndDeleteFile, CourseUtil.cpp ~425-450), and deleting one
     calls LoadMachineProfile(), discarding unsaved in-memory machine
     data [CODE]. Safe closed.
-  - Playlists/favorites (Simply Love Lua, CustomSaveFunction): NEVER
-    SAFE while running - rewritten from theme in-memory state at every
-    profile save (Profile::SaveAllToDir end, Profile.cpp ~1445-1460).
-    Theme not in the pinned tree: names/formats [UNVERIFIED]. Closed:
-    safe if the Lua loader tolerates the edit [UNVERIFIED].
+  - Favorites (Simply Love 5.9.0 dd06138, Scripts/SL-FavoritesHandler
+    .lua): NOT written at profile save. Written whole on each toggle
+    (addOrRemoveFavorite) and by generateFavoritesForMusicWheel on
+    Select Music entry and profile set; both re-read the disk first
+    [CODE]. An outside edit while running is therefore not clobbered
+    from memory; risks are a write race and a stale in-game list
+    [INFERRED]. Closed is still the recommended rule.
+    Toggle hazards [RAN: the unmodified script, Lua 5.1 via lupa,
+    Python 3.13.18, stubbed game objects; not the game]:
+      * unanchored gsub: with only OtherPack/Song listed, toggling
+        Pack/Song "removes" it and joins "Other" to the next line.
+      * the toggle alone does not match a CRLF line; the generator
+        converts CRLF to LF first in the normal flow.
+      * a UTF-8 BOM before "---" makes the header read as a song line.
+  - Playlists (<profile>/Playlists/*.txt): Simply Love only lists them
+    and passes the path to SONGMAN:SetPreferredSongs; no theme write
+    seen [CODE]. The engine reads them by GetLine and does not strip a
+    UTF-8 BOM (SongManager.cpp ~2057; utf8_remove_bom is not called on
+    this path) [CODE]; write without one.
   - Profile Stats.xml / Stats.xml.gz: NEVER SAFE while running; loaded
     once (ProfileManager::LoadProfile, ProfileManager.cpp 182),
     rewritten whole at every save point; no merge [CODE]. Closed:
@@ -158,8 +173,8 @@ may still show the old course, cref:20.6). Per-file writes are atomic
   Stats forms: Profile::SaveStatsXmlToDir (Profile.cpp ~1489-1530)
   writes .gz if ProfileDataCompress else .xml, then deletes the other
   form; a tool-dropped plain Stats.xml beside a compressed profile is
-  deleted at the next save, and vice versa. Loader preference if both
-  exist [UNVERIFIED, not read].
+  deleted at the next save, and vice versa. If both exist the loader takes plain
+  Stats.xml regardless of age (Profile::LoadStatsFromDir) [CODE].
   LastGood: ProfileManager::SaveProfile (ProfileManager.cpp 383-405)
   moves previously loaded validated files into LastGood/ once per load
   before the first save. Traps [CODE]: Profile::MoveBackupToDir
@@ -201,5 +216,5 @@ may still show the old course, cref:20.6). Per-file writes are atomic
      wait >30 s, return; compare with Reload Songs. (section 3)
   W4 AdditionalCourseFoldersReadOnly copy of a course; save over it in
      the in-game editor - does the save fail? (sections 1-2)
-  W5 Favorites/playlists formats: read the Simply Love tree at its
-     pinned version before stating names/formats. (section 4)
+  W5 Favorites/playlists formats: source read done (section 4); the
+     in-game behaviour is still not observed.

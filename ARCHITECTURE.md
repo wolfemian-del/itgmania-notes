@@ -1,6 +1,6 @@
 # ITGmania architecture
 
-> Status: published draft, revision 2026-12-19-c. Panel-reviewed
+> Status: published draft, revision 2026-12-30-a. Panel-reviewed
 > (Grok, accuracy; ChatGPT-6, cold reader) against revision
 > 2026-12-15-a; content enumeration (§4–§5), the cache (§5), and
 > write-side hazards (§4, §8) deepened from Claude's deep-inspection
@@ -790,9 +790,10 @@ Two neighbouring features are *not* engine persistence, and the boundary
 is load-bearing. Favorites and playlists have no engine format at all —
 no `favorites.txt` handling exists in `src/` [CODE: searched]; they are
 Simply Love conventions (plain-text files in the profile directory)
-written by theme Lua through the profile custom save hook
-(`<profile>/favorites.txt` and `<profile>/Playlists/*.txt`):
-`Profile::SaveAllToDir` ends by calling the theme's
+read or written by theme Lua: Simply Love writes
+`<profile>/favorites.txt` itself on a favorite toggle and on Select Music
+entry or profile set, and only lists `<profile>/Playlists/*.txt`
+(write:4). Separately, `Profile::SaveAllToDir` ends by calling the theme's
 `[Profile] CustomSaveFunction`, and load symmetrically calls
 `CustomLoadFunction`. That hook is the sanctioned channel for
 theme-owned per-profile files, and any tool reading favorites is reading
@@ -862,7 +863,7 @@ matching rules in detail: `notes/itgmania_score_matching_findings.txt`.
 | `Save/LocalProfiles/<id>/…` (same set) | XML / INI | `Profile::SaveAllToDir` via `SaveProfile` | profile-save flow, event-mode interval, reload |
 | `<profile>/LastGood/…` | copies | `Profile::MoveBackupToDir` | first save after a validated load |
 | `<profile>/Stats.xml.sig`, `DontShare.sig` | signatures | `CryptManager::SignFileToFile` | with stats save, only if `SignProfileData` |
-| `<profile>/favorites.txt`, `<profile>/Playlists/*.txt` | theme plain text | Simply Love Lua (`CustomSaveFunction`) | with profile save — theme format, not engine |
+| `<profile>/favorites.txt`, `<profile>/Playlists/*.txt` | theme plain text | Simply Love Lua (favorites handler; playlists are not written) | favorites: on toggle, Select Music entry, profile set (write:4) |
 | `Cache/index.cache`, per-song cache, image cache | INI index; SSC-format; binary index | `SongCacheIndex`, `Song::SaveToCacheFile`, `ImageCache` | during song load (§5) |
 | `Logs/log.txt` etc. | text | `RageLog` | continuously, if log-to-disk prefs on |
 | `Screenshots/…` | PNG/JPEG | `StepMania::SaveScreenshot` | on screenshot key |
