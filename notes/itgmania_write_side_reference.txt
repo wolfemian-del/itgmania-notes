@@ -1,8 +1,8 @@
 ITGMANIA WRITE-SIDE REFERENCE - WHERE WRITES LAND, WHEN THE GAME NOTICES,
 AND WHAT A TOOL MAY SAFELY WRITE (v1.3.0)
 =========================================================================
-REVISION: 2026-12-30-a (favorites/playlists verdicts from Simply Love
-5.9.0 source; Stats loader preference; prior 2026-12-19-a) | file: notes/itgmania_write_side_reference.txt | prefix: write
+REVISION: 2026-12-31-a (LastGood is memory-card only, profile:4;
+prior 2026-12-30-a favorites/playlists from Simply Love 5.9.0) | file: notes/itgmania_write_side_reference.txt | prefix: write
 
 FILE STATUS
  status:     REFERENCE
@@ -175,7 +175,11 @@ may still show the old course, cref:20.6). Per-file writes are atomic
   form; a tool-dropped plain Stats.xml beside a compressed profile is
   deleted at the next save, and vice versa. If both exist the loader takes plain
   Stats.xml regardless of age (Profile::LoadStatsFromDir) [CODE].
-  LastGood: ProfileManager::SaveProfile (ProfileManager.cpp 383-405)
+  LastGood: MEMORY-CARD PROFILES ONLY (profile:4).
+  ProfileManager::LoadProfile sets the backup flag; its only caller
+  is LoadProfileFromMemoryCard (ProfileManager.cpp:307). Local and
+  machine profiles get no backup and no fallback [CODE]. Where it
+  applies, ProfileManager::SaveProfile (ProfileManager.cpp 383-405)
   moves previously loaded validated files into LastGood/ once per load
   before the first save. Traps [CODE]: Profile::MoveBackupToDir
   (Profile.cpp 2581-2603) moves Stats.xml/.gz only if the matching

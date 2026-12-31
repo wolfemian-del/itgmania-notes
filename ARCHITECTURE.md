@@ -1,13 +1,14 @@
 # ITGmania architecture
 
-> Status: published draft, revision 2026-12-30-a. Panel-reviewed
+> Status: published draft, revision 2026-12-31-a. Panel-reviewed
 > (Grok, accuracy; ChatGPT-6, cold reader) against revision
 > 2026-12-15-a; content enumeration (§4–§5), the cache (§5), and
 > write-side hazards (§4, §8) deepened from Claude's deep-inspection
 > dispatches 1–3, reference detail in
 > `notes/itgmania_content_enumeration_reference.txt` (enum),
 > `notes/itgmania_cache_format_spec.txt` (cache), and
-> `notes/itgmania_write_side_reference.txt` (write). Written by Muse
+> `notes/itgmania_write_side_reference.txt` (write), and profiles
+> (§8) in `notes/itgmania_profile_reference.txt` (profile). Written by Muse
 > from the v1.3.0 source, with the notes in this repository as leads.
 
 This document describes how ITGmania is put together: what owns what, where
@@ -746,24 +747,33 @@ On disk a profile directory contains `Editable.ini` (the human-editable
 identity fields — display name, weight, birth year — deliberately INI,
 size-capped at 2 KB on load), `Type.ini` (profile type, list priority,
 creation time), `Stats.xml` (everything else), `Screenshots/` and
-`Rivals/` subdirectories, and a `LastGood/`
-backup: before a validated profile is overwritten, the previous files are
-moved there, and a load that fails as corrupt or tampered falls back to
-it (`ProfileManager::LoadProfile`/`SaveProfile`). `Stats.xml` has a
+`Rivals/` subdirectories. A `LastGood/` backup — previous files moved
+aside before overwrite, corrupt loads falling back to it
+(`ProfileManager::LoadProfile`/`SaveProfile`) — exists for
+**memory-card profiles only**; local and machine profiles have no
+automatic backup and no fallback (profile:4). Worse, a local or machine
+`Stats.xml` that fails to load (corrupt XML; for local profiles also a
+bad signature or a file over the cap below) presents as an empty
+profile, and the next save overwrites the file with that empty state
+[INFERRED loss from the load path; profile:4]. `Stats.xml` has a
 `<Stats>` root with `GeneralData`, `SongScores`, `CourseScores`,
 `CategoryScores`, `ScreenshotData`, and `CalorieData` children
 (`Profile::SaveStatsXmlCreateNode`); with the `ProfileDataCompress`
 preference it is gzip-written as `Stats.xml.gz` instead, and each save
 deletes the other form. A theme may prefix the filename
 (`ProfileManager::SetStatsPrefix`, exposed to Lua) so different game types
-keep separate stats. Load is size-capped at 100 MB. Signing is optional
+keep separate stats. Load is size-capped at 100 MB for player profiles
+only; the machine profile is exempt. Signing is optional
 and off by default (`SignProfileData` preference): when on,
 `CryptManager` writes `Stats.xml.sig` and a `DontShare.sig` chain, and
 loads require valid signatures, with failure treated as tampering. With
 signing off — the normal case — `Stats.xml` is plain XML a tool may read
 freely, but a tool that *writes* it must expect the game to overwrite it
-wholesale at the next save point, and to have moved the tool's version
-into `LastGood/` first if it validated.
+wholesale at the next save point. (Only a memory-card profile would
+have moved the tool's version into `LastGood/` first, and only if it
+validated.) The machine profile is never signed. Detail — layout,
+identity keys, loader preference, data-loss hazards — is in
+`notes/itgmania_profile_reference.txt` (profile:1-8).
 
 Score identity is the part tool authors get wrong. A song score is keyed
 by `SongID`: the song's virtual folder path as a string, e.g.
@@ -793,7 +803,9 @@ Simply Love conventions (plain-text files in the profile directory)
 read or written by theme Lua: Simply Love writes
 `<profile>/favorites.txt` itself on a favorite toggle and on Select Music
 entry or profile set, and only lists `<profile>/Playlists/*.txt`
-(write:4). Separately, `Profile::SaveAllToDir` ends by calling the theme's
+(write:4); the engine nevertheless parses `favorites.txt` itself, via
+`SongManager::SetPreferredSongs`, for the favorites view in the song
+wheel, so the playlist grammar applies to it too (profile:5-6). Separately, `Profile::SaveAllToDir` ends by calling the theme's
 `[Profile] CustomSaveFunction`, and load symmetrically calls
 `CustomLoadFunction`. That hook is the sanctioned channel for
 theme-owned per-profile files, and any tool reading favorites is reading
@@ -861,7 +873,7 @@ matching rules in detail: `notes/itgmania_score_matching_findings.txt`.
 | `Save/Coin.ini` | INI | `Bookkeeper::WriteToDisk` | `SaveLocalData`, service actions, shutdown |
 | `Save/MachineProfile/Stats.xml[.gz]`, `Editable.ini`, `Type.ini` | XML / INI | `Profile::SaveAllToDir` via `SaveMachineProfile` | profile-save flow, event-mode interval, reload, service actions |
 | `Save/LocalProfiles/<id>/…` (same set) | XML / INI | `Profile::SaveAllToDir` via `SaveProfile` | profile-save flow, event-mode interval, reload |
-| `<profile>/LastGood/…` | copies | `Profile::MoveBackupToDir` | first save after a validated load |
+| `<profile>/LastGood/…` | copies, memory-card profiles only | `Profile::MoveBackupToDir` | first save after a validated load (profile:4) |
 | `<profile>/Stats.xml.sig`, `DontShare.sig` | signatures | `CryptManager::SignFileToFile` | with stats save, only if `SignProfileData` |
 | `<profile>/favorites.txt`, `<profile>/Playlists/*.txt` | theme plain text | Simply Love Lua (favorites handler; playlists are not written) | favorites: on toggle, Select Music entry, profile set (write:4) |
 | `Cache/index.cache`, per-song cache, image cache | INI index; SSC-format; binary index | `SongCacheIndex`, `Song::SaveToCacheFile`, `ImageCache` | during song load (§5) |

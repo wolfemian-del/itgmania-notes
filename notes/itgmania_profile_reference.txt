@@ -1,0 +1,207 @@
+ITGMANIA PROFILE REFERENCE - DIRECTORY LAYOUT, STATS.XML IDENTITY,
+FAVORITES AND PLAYLISTS (v1.3.0)
+========================================================================
+REVISION: 2026-12-31-a (new spoke, Tier 2; Muse draft audited by
+Claude 2026-12-31, all audit fixes folded) | file:
+notes/itgmania_profile_reference.txt | prefix: profile
+
+FILE STATUS
+ status:     REFERENCE
+ basis:      engine v1.3.0 (8a3bf8884a) read from source; Simply Love
+             5.9.0 (dd06138) for favorites/playlists only; favorites
+             toggle hazards [RAN] unmodified SL-FavoritesHandler.lua
+             under Lua 5.1 (lupa), Python 3.13.18, stubbed game
+             objects (Claude audit); game not run, Windows not
+             tested, beta NOT diffed
+ topic key:  profiles, scores, favorites, playlists
+ audience:   external-tool authors (ITGmania Librarian first)
+ read with:  arch:8 (profiles/persistence); score: (score identity);
+             write:4-5 (per-file verdicts, save points)
+ Line numbers are valid for v1.3.0 only.
+
+Headline: a profile is read once, held in memory, and rewritten whole
+at save points (write:5). The machine profile and local profiles have
+NO automatic backup: the LastGood fallback exists for memory-card
+profiles only [CODE]. A Stats file that fails to load can be
+overwritten with an empty one at the next save [CODE load path;
+INFERRED loss]. Favorites/playlists are Simply Love conventions, but
+favorites.txt is also parsed by the engine for the favorites view
+[CODE].
+
+1. KINDS AND LAYOUT
+ Machine: /Save/MachineProfile/, always loaded at startup, display
+ name forced from the MachineName preference on load and save, never
+ signed, no LastGood fallback [CODE: ProfileManager::
+ LoadMachineProfile/SaveMachineProfile, ProfileManager.cpp:924-948].
+ (The service-menu export of the machine profile to a memory card
+ does follow SignProfileData [CODE: ScreenServiceAction.cpp:134].)
+ Local: /Save/LocalProfiles/<id>/, folder name is the ID; every local
+ profile is fully loaded at startup/refresh in ProfileSortOrder order
+ [CODE: RefreshLocalProfilesFromDisk, ProfileManager.cpp:482-727].
+ Memory card: same format, mounted only for load/save; the ONLY kind
+ with a LastGood backup and corrupt-load fallback (section 4).
+ Guest: memory only, discarded.
+ Directory: Editable.ini, Type.ini, [prefix]Stats.xml[.gz] (+ .sig,
+ DontShare.sig if signing), Screenshots/, Rivals/, and conditionally
+ Edits/ (profile step edits), EditCourses/ (profile course edits),
+ Songs/ (custom songs) [CODE: Profile::SaveAllToDir,
+ Profile.cpp:1420-1468]. LastGood/ appears only where section 4
+ applies; do not expect it in a local or machine profile.
+
+2. EDITABLE.INI AND TYPE.INI
+ Editable [Editable]: DisplayName, CharacterID,
+ LastUsedHighScoreName, WeightPounds, Voomax, BirthYear,
+ IgnoreStepCountCalories, IsMale; 2 KB load cap, name truncated,
+ weight clamped 20-1000 [CODE: Profile.cpp:1553-1567, 1744-1792].
+ The same fields are duplicated in Stats GeneralData, written there
+ for other apps. Editable.ini WINS: LoadStatsXmlFromNode defaults to
+ bIgnoreEditable = true (Profile.h:453) and its only call
+ (Profile.cpp:1336) passes nothing, so the eight editable fields are
+ restored after GeneralData loads [CODE]. Editing the name in
+ Editable.ini alone works; there is no need to edit both. If
+ Editable.ini is missing, the Stats copy is still not used [CODE].
+ The Stats copy is rewritten from memory at save.
+ Type [ListPosition]: Type Guest/Normal/Test, Priority, CreationTime,
+ LastPlayedDate (rewritten to now on every save; CreationTime
+ backfilled) [CODE: Profile.cpp:1339-1381, 1540-1551]. Both files
+ are rewritten whole from memory at save (write:4).
+
+3. STATS.XML STRUCTURE AND IDENTITY
+ Root <Stats>: GeneralData, SongScores, CourseScores, CategoryScores,
+ ScreenshotData, CalorieData, plus CoinData only if the ShowCoinData
+ metric is set and the profile is the machine profile [CODE:
+ Profile::SaveStatsXmlCreateNode, Profile.cpp:1470-1482].
+ GeneralData carries Guid, sort/last-played state, session totals,
+ DefaultModifiers per game, and Unlocks (unlocked IDs persist in the
+ machine profile's Stats). Identity keys: SongID folder path
+ exact-case, StepsID type+difficulty (+ Edit description/CRC32) -
+ full rules in score:. Course scores need TWO keys: CourseID (course
+ path without the leading /, or translit full title for autogen
+ courses; stored <Course Path=|FullTitle=>; load rewrites
+ AdditionalCourses/ to Courses/ [CODE: CourseUtil.cpp:563-645]) AND
+ the Trail key, StepsType + CourseDifficulty [CODE:
+ TrailUtil.cpp:58-64]. HighScore lists are capped by
+ MaxHighScoresPerListForMachine (default 10) /
+ MaxHighScoresPerListForPlayer (default 3) [CODE:
+ PrefsManager.cpp:266-267]. Orphan scores are retained on save.
+
+4. SIGNING, LASTGOOD, COMPRESSION, LOADER PREFERENCE, DATA LOSS
+ Loader: plain [prefix]Stats.xml if present, else .gz, regardless of
+ age; neither = FailedNoProfile; open/inflate/XML failure =
+ FailedTampered; a root of <html> is FailedNoProfile, another wrong
+ root is FailedTampered [CODE: Profile::LoadStatsFromDir,
+ Profile.cpp:1255-1337, 1383-1418]. The 100 MB load cap applies to
+ player profiles only; it is skipped for the machine profile [CODE].
+ Signing (SignProfileData, off by default): Stats.xml.sig +
+ DontShare.sig chain verified on load when required; failure =
+ tampered. The machine profile at /Save/MachineProfile/ is never
+ signed [CODE: ProfileManager.cpp:924-948].
+ LastGood: MEMORY-CARD PROFILES ONLY. ProfileManager::LoadProfile
+ sets the backup flag and holds the fallback; its only caller is
+ LoadProfileFromMemoryCard (ProfileManager.cpp:307). Local profiles
+ (RefreshLocalProfilesFromDisk, LoadLocalProfileFromMachine
+ 243-271) and the machine profile get neither [CODE]. Where it
+ applies, the first save after a validated load moves prior files to
+ LastGood/ - Stats only if the matching .sig exists (signing off =
+ no backup), and Stats.xml.gz is moved to LastGood/Stats.xml, gzip
+ bytes under an .xml name [CODE: Profile::MoveBackupToDir,
+ Profile.cpp:2581-2603]; whether the fallback load copes with that
+ is [UNVERIFIED] (check P3). MoveBackupToDir ignores the stats
+ prefix [CODE].
+ Bad-Stats overwrite hazard: LoadAllFromDir clears the profile
+ (InitAll) before loading. Local enumeration ignores the load
+ result, LoadMachineProfile handles only FailedNoProfile, and
+ SaveProfile has no tampered-state guard [CODE]. So a local or
+ machine Stats file that fails to load (corrupt XML; for local
+ profiles also a bad signature with signing on, or a file over
+ 100 MB) shows as an empty profile, and the next save replaces the
+ file [INFERRED loss]. A tool must not treat "profile loaded with
+ no scores" as proof the file was empty.
+ Stats prefix: a theme-set prefix (Lua) applies to the Stats
+ filename AND to .sig and DontShare.sig (Profile.cpp:1488-1535),
+ not to Editable/Type. SetStatsPrefix reloads local, memory-card
+ AND machine profiles (ProfileManager.cpp:1383) via
+ HandleStatsPrefixChange [CODE]. Tools must not assume the literal
+ name Stats.xml.
+ Prefix-change hazard (possible bug): HandleStatsPrefixChange
+ (Profile.cpp:1114-1173) tests only for the plain [prefix]Stats.xml.
+ With ProfileDataCompress on (off by default), if only the .gz
+ exists it calls ClearStats() and then SaveAllToDir, which writes
+ over that .gz [CODE]; the score loss is [INFERRED]. It runs on
+ local, memory-card and machine profiles. Simply Love uses the
+ prefixes "" (ITG) and "Casual-" (SL-Helpers.lua ~367-380), so
+ switching to Casual and back could erase ITG scores under
+ compression. Check P7.
+ Save writes one Stats form and deletes the other [CODE:
+ Profile::SaveStatsXmlToDir, Profile.cpp:1484-1538].
+
+5. FAVORITES.TXT (Simply Love 5.9.0 dd06138; theme convention)
+ <profile>/favorites.txt, one Pack/SongFolder per line, ---
+ section headers, song-level. Written whole by theme Lua on toggle
+ and on Select Music entry/profile set, re-reading disk first - not
+ at profile save; outside edits while running risk a race/stale
+ list, not memory clobber [INFERRED, write:4]. The file is ALSO
+ parsed by the engine: SortMenu_InputHandler.lua:174 passes
+ getFavoritesPath(...) to SONGMAN:SetPreferredSongs for the
+ favorites view in the song wheel [CODE], so the section 6 grammar
+ applies to favorites too.
+ Toggle hazards [RAN, unmodified handler under Lua 5.1]:
+ - The removal match is on the line's END, not a prefix: toggling
+   Pack/Song turned "OtherPack/Song\nA/B\n" into "OtherA/B\n",
+   damaging a different pack's favorite.
+ - A last line with no trailing newline gets the new entry glued
+   onto it: "C/D" + "Pack/Song" = "C/DPack/Song".
+ - A CRLF line is not matched by the toggle, so it appends a
+   duplicate.
+ - On Select Music entry the generator rewrites each section in
+   title order, discarding hand arrangement [CODE; RAN].
+ - A BOM before --- reads as a song line.
+ No format-stability promise; versioned with the theme.
+
+6. PLAYLISTS/*.TXT
+ <profile>/Playlists/*.txt are listed by Simply Love and the path
+ passed to SONGMAN:SetPreferredSongs; the theme does not write
+ them. Simply Love also lists machine playlists from the theme's
+ Other/Playlists/ [CODE]. Engine grammar [CODE:
+ SongManager::SetPreferredSongs, SongManager.cpp:2057-2180]:
+ - ---Name starts a section (remainder trimmed as the name);
+   empty sections are dropped.
+ - Pack/* adds all unlocked songs in the group; the pack name must
+   match EXACT case (DoesSongGroupExist uses a plain find).
+ - Pack/Song or a bare Song line (backslash converted to slash)
+   matches case-insensitively, and the song part matches the folder
+   name OR the transliterated full title [CODE: Song::Matches,
+   Song.cpp:1876-1890].
+ - Songs/Pack/Song has three parts and matches nothing [CODE].
+ - Unmatched or locked lines are silently skipped; duplicates are
+   kept; song lines are NOT trimmed.
+ - Lines are read via RageFileObj::GetLine, which drops a \r before
+   \n, so CRLF files read cleanly [CODE: RageFileBasic.cpp:326-405].
+   A UTF-8 BOM is not stripped - write without BOM.
+
+7. SAVE/LOAD POINTS
+ Cross-ref write:5 (sites, sequence, re-reads). Load order: Type,
+ Editable, Stats, CustomLoad. CustomLoad runs again in some paths:
+ memory-card profiles via ProfileManager::LoadProfile; local
+ profiles run it at startup and again on join [CODE]. A new local
+ profile directory is unseen until refresh/restart.
+
+8. OPEN CHECKS (none run; predictions from code)
+ P2 Both Stats forms present with different ages: plain wins in
+    game? (write W1)
+ P3 Memory-card LastGood gzip-under-.xml: does the fallback load
+    it? Source suggests it fails, gunzip being chosen by file name
+    [INFERRED]. (write:5)
+ P4 Playlist BOM/duplicate/untrimmed/title-match lines in the game
+    wheel.
+ P5 Favorites toggle corruption cases in game (section 5 [RAN]
+    only).
+ P6 Prefixed Stats file: tool discovery when a theme sets a prefix.
+ P7 Throwaway profile WITH A BACKUP COPY: turn on
+    ProfileDataCompress, set a score in ITG, switch to Casual and
+    back, restart, check the score (section 4 prefix hazard).
+ P8 Throwaway profile WITH A BACKUP COPY: damage its Stats.xml,
+    start the game, play once, check whether the file was
+    overwritten empty (section 4 bad-Stats hazard).
+ (Former P1, Editable vs GeneralData, is answered by source:
+ section 2.)
