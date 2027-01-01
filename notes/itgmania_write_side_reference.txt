@@ -1,7 +1,8 @@
 ITGMANIA WRITE-SIDE REFERENCE - WHERE WRITES LAND, WHEN THE GAME NOTICES,
 AND WHAT A TOOL MAY SAFELY WRITE (v1.3.0)
 =========================================================================
-REVISION: 2026-12-31-a (LastGood is memory-card only, profile:4;
+REVISION: 2026-12-31-b (write:4 favorites reach the engine parser, one
+more toggle hazard; prior 2026-12-31-a LastGood memory-card only;
 prior 2026-12-30-a favorites/playlists from Simply Love 5.9.0) | file: notes/itgmania_write_side_reference.txt | prefix: write
 
 FILE STATUS
@@ -114,6 +115,11 @@ may still show the old course, cref:20.6). Per-file writes are atomic
       * the toggle alone does not match a CRLF line; the generator
         converts CRLF to LF first in the normal flow.
       * a UTF-8 BOM before "---" makes the header read as a song line.
+      * a last line with no newline gets the new entry glued onto it
+        (2026-12-31 run).
+    The favorites view also passes favorites.txt to
+    SONGMAN:SetPreferredSongs, and the generator rewrites each
+    section in title order (profile:5-6) [CODE].
   - Playlists (<profile>/Playlists/*.txt): Simply Love only lists them
     and passes the path to SONGMAN:SetPreferredSongs; no theme write
     seen [CODE]. The engine reads them by GetLine and does not strip a
@@ -165,7 +171,7 @@ may still show the old course, cref:20.6). Per-file writes are atomic
   the whole in-memory profile.
   A profile save is a sequence, not one write: Profile::SaveAllToDir
   (Profile.cpp 1420) writes Type.ini, Editable.ini, Stats.xml or
-  Stats.xml.gz, the stats web page, creates EditCourses/,
+  Stats.xml.gz (SaveStatsWebPageToDir is empty), creates EditCourses/,
   Screenshots/, Rivals/ (and Songs/ if custom songs on), then runs the
   theme CustomSaveFunction. Each file atomic; the group is not. Read
   Stats.xml as the commit point; re-read if size/mtime changes during

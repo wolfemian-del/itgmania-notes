@@ -1,6 +1,6 @@
 # ITGmania architecture
 
-> Status: published draft, revision 2026-12-31-a. Panel-reviewed
+> Status: published draft, revision 2026-12-31-b. Panel-reviewed
 > (Grok, accuracy; ChatGPT-6, cold reader) against revision
 > 2026-12-15-a; content enumeration (§4–§5), the cache (§5), and
 > write-side hazards (§4, §8) deepened from Claude's deep-inspection
@@ -797,8 +797,8 @@ chart hash (a SHA-1 over minimised notes and BPMs, §11); the profile key
 is purely path-and-slot based.
 
 Two neighbouring features are *not* engine persistence, and the boundary
-is load-bearing. Favorites and playlists have no engine format at all —
-no `favorites.txt` handling exists in `src/` [CODE: searched]; they are
+is load-bearing. The engine never names or writes `favorites.txt` —
+no handling of that filename exists in `src/` [CODE: searched]; these are
 Simply Love conventions (plain-text files in the profile directory)
 read or written by theme Lua: Simply Love writes
 `<profile>/favorites.txt` itself on a favorite toggle and on Select Music
