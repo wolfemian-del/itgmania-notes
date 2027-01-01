@@ -1,5 +1,8 @@
 ITGMANIA COURSE BUILDER (COURSES FROM MODELED DIFFICULTY) - FINDINGS
-REVISION: 2026-10-31-a | file: notes/itgmania_course_builder_findings.txt
+REVISION: 2027-01-01-a (Tier 2 course fold: section 1 root-or-group fix;
+5.3 scoped to #SONG/headers, 5.5 and 10.1-10.5 and 11.2 shrunk to cref/
+arch pointers, 12.2 bannered superseded; prior 2026-10-31-a) | file:
+notes/itgmania_course_builder_findings.txt | prefix: course
 
 FILE STATUS
   Status:     ACTIVE; OPEN-CHECKS (section 7). Script and GUI mock-tested; GUI [OBSERVED 2026-10-25] running on the user's Windows 11 x64
@@ -10,7 +13,10 @@ FILE STATUS
               SongManager.cpp read 2026-10-24); deployed model tools/difficulty/difficulty_model_notech.json
   Topic key:  course
   Read when:  building or debugging .crs files made from modeled ratings; Course file syntax questions
-  See also:   engine:3, display (same model, same cache data), msort (same Unrated rules), writeup (model limits)
+  See also:   cref (notes/itgmania_course_format_reference.txt) - canonical for .crs format, enumeration,
+              resolution, course cache, edit courses and course score identity; this file keeps the builder
+              record (model, script, GUI, fail handling). Also engine:3, display (same model, same cache
+              data), msort (same Unrated rules), writeup (model limits)
   Tags:       [CODE] read in source  [INFERRED] reasoned, not tested  [TESTED] run by Claude on mock data
               [UNVERIFIED] not determined. Claude cannot run the game.
 
@@ -25,7 +31,8 @@ FILE STATUS
   Files needed side by side: make_course_by_rating.py, extract_chart_features.py (imported for parsing),
   difficulty_model_notech.json (default --model path is the script's own folder).
   GUI front end (section 9): make_course_gui.py, same folder, same three dependencies.
-  Output goes wherever --out says; to be seen in game it must be under the game's Courses/<group>/ folder.
+  Output goes wherever --out says; to be seen in game it must be under the game's Courses/ folder, either
+  at the root or in one group folder (Courses/<group>/); deeper nesting never enumerates (cref:23.1).
 
 2. WHY A SCRIPT AND NOT A COURSE FEATURE  [CODE]
   - A fixed #SONG entry's third field is a Difficulty slot name OR a meter range "lo..hi"; the range is compared
@@ -87,18 +94,19 @@ FILE STATUS
   5.2 Stale cache entries: the cache keeps entries for deleted songs/packs (user-confirmed earlier). Use --root so
       those are not chosen. Without --root, entries for songs that are not loaded are dropped by the game on load
       (below), shortening the course.
-  5.3 Names with ':' ';' '#': the course reader parses #SONG with unescape off, so a backslash escape stays in the
+  5.3 Names with ':' ';' '#' (scoped: #SONG and header tags only; #SONGSELECT list keys support escapes,
+      cref:6.3): the course reader parses #SONG with unescape off, so a backslash escape stays in the
       parameter and the name would no longer match [CODE: MsdFile.cpp ReadBuf, bUnescape false keeps '\'; the
       mismatch itself is INFERRED]. The script therefore skips such songs and counts them ("':;#' in name").
-      Titles with those characters are refused for the same reason.
+      Titles with those characters are refused for the same reason. Detail: cref:3, cref:5.
   5.4 Missing songs at load time: a #SONG whose song is not found is skipped and the course is marked incomplete
       (CourseLoaderCRS.cpp ParseCourseSong returns false; LoadFromMsd sets m_bIncomplete). Packs turned off by the
       toggle patch (DisabledGroups) are not loaded, so a fixed-song course that uses them shrinks. Regenerate the
       course after changing the pack set.
-  5.5 Course cache and FastLoad [CODE read, effect INFERRED, not tested]: LoadFromCRSFile uses the cached course file
-      when it exists and either FastLoad is on or the .crs hash matches. With FastLoad on and the same file path, an
-      overwritten .crs may keep showing the old contents until its cache entry is removed (Cache/Courses/...) or
-      a new file name is used. Safest: new file name per version, or delete the course's cache file.
+  5.5 Course cache and FastLoad: canonical account cref:11 (decision, filename collisions, lossy writer,
+      damaged cache) and cref:23.6 (which reload paths re-read a changed .crs). Builder consequence
+      unchanged: with FastLoad on, an overwritten .crs at the same path may keep showing the old contents
+      after a plain restart, so use a new file name per version or delete the course's Cache/Courses file.
   5.6 Steps type: entries select the chart by difficulty slot for the played steps type. The script only picks
       dance-single charts, so the course is for singles; in doubles the slot may not exist [INFERRED].
   5.6b [OBSERVED in the user's first GUI build, one sample, not analysed] Of ten entries modeled 12, the official
@@ -180,60 +188,12 @@ FILE STATUS
       same seed and compare the two files (should be identical except the title if names differ).
 
 10. COURSE FILE PARAMETER REFERENCE AND FAIL BEHAVIOUR (added 2026-10-25; engine v1.3.0, [CODE] unless noted)
-  10.1 Tags the loader reads (CourseLoaderCRS.cpp LoadFromMsd). Tag names are case-insensitive.
-    #COURSE:title;  #COURSETRANSLIT:text;  #SCRIPTER:text;  #DESCRIPTION:text;
-    #REPEAT:yes;    any value containing "yes" makes the course ENDLESS
-    #BANNER:path;   #BACKGROUND:path;   (if no #BANNER, a png/jpg/jpeg/bmp/gif named like the .crs is used)
-    #LIVES:n;       integer, negative values become 0
-    #GAINSECONDS:s; float; copied to each #SONG that FOLLOWS it in the file (a first entry with gain > 0, and no
-                    #LIVES, makes the course SURVIVAL)
-    #METER:n;       (2 fields) custom displayed meter for the Regular course difficulty
-    #METER:Difficulty:n;   (3 fields) custom displayed meter for Beginner/Easy/Regular/Difficult/Challenge/Edit
-    #MODS:TIME=s:LEN=s:END=s:MODS=...;   timed attack(s) attached to the NEXT #SONG/#SONGSELECT (attacks are
-                    cleared after each entry); several TIME/LEN/MODS groups may follow one another in one #MODS
-    #SONG:spec:difficulty:mods;          fixed or generated entry (10.4)
-    #SONGSELECT:KEY=value:KEY=value...;  criteria-based entry (10.5)
-    Not usable: #STYLE and the cache-only #RADAR lines (10.3). #DISPLAYCOURSE, #COMBO, #COMBOMODE are meant to be
-    ignored. Titles/paths cannot contain : ; # (they cannot be escaped, section 5.3).
-  10.2 Course type is derived, not stored (Course::GetCourseType): REPEAT -> ENDLESS; else #LIVES > 0 -> ONI; else
-    first entry has #GAINSECONDS > 0 -> SURVIVAL; else NONSTOP. Course::m_iLives is documented in the header as
-    "-1 means use bar life meter". Searching src/*.cpp and *.h, m_iLives is read only by GetCourseType, the writer and
-    CourseUtil, so the NUMBER in #LIVES does not itself set the battery lives; the battery count comes from the
-    player's battery-lives option (LifeMeterBattery reads m_BatteryLives from PlayerOptions). What a theme does for
-    PLAY_MODE_ONI [UNVERIFIED, not read]. Lua not searched.
-    CORRECTION 2026-10-28 (see 12.15): the paragraph above is wrong. m_iLives IS read in
-    ScreenSelectMusic::MenuStart (ScreenSelectMusic.cpp 1317-1325): when a course with m_iLives != -1 is chosen, it
-    assigns LifeType_Battery and m_BatteryLives = m_iLives at the Stage level for every enabled player. The earlier
-    search missed it because the output was cut off by head. So #LIVES:n makes a battery course with n lives, at least
-    when started from the music wheel; other entry paths (Lua, other screens) [UNVERIFIED].
-  10.3 OBSERVATION (possible bug, not confirmed in game): in LoadFromMsd the chain
-      else if (!EqualsNoCase(name,"DISPLAYCOURSE") || !EqualsNoCase(name,"COMBO") || !EqualsNoCase(name,"COMBOMODE"))
-      { /* Ignore */ }
-    is true for every tag name (a name cannot equal all three), so it swallows every tag that was not matched
-    earlier. The branches after it ("bFromCache && RADAR", #STYLE, and the "unexpected value" log line) can never run.
-    Consequences: #STYLE in a .crs is ignored (m_setStyles stays empty; Course::GetCourseStyle then returns null),
-    typos in tag names are never logged, and cached #RADAR lines are not read back [INFERRED: the course then
-    recalculates radar values on load]. Authors probably intended && instead of ||. Check on beta: not done.
-  10.4 #SONG fields (ParseCourseSong), split on ':'
-    field 1 (what song):  Pack/SongFolder (or bare SongFolder or title, searched in all packs)
-                          *                 random song from the whole library
-                          Pack/*            random song inside that pack (pack must exist, else the entry is skipped)
-                          BEST<n> / WORST<n>              n-th most / least played song
-                          GRADEBEST<n> / GRADEWORST<n>    n-th best / worst grades
-                          ("*" and "Pack/*" entries are "secret" (hidden title) unless the mods field says
-                          showcourse; the BEST/WORST/GRADE* branches do not set the secret flag in this loader.)
-    field 2 (which chart): a difficulty word (beginner, easy, medium, hard, challenge, edit, plus old-style synonyms:
-                          basic/light = Easy; another/trick/standard/difficult = Medium; ssr/maniac/heavy = Hard;
-                          smaniac/expert/oni = Challenge), OR an official-meter range "lo..hi" or a single "n".
-                          Invalid text falls back to 3..6 with a log line.
-    field 3 (mods, comma separated): showcourse, noshowcourse, nodifficult, award<N> (lives gained on clearing the
-                          entry), and ANY player-option mods (e.g. 2x, mirror, failoff, noteskin names). The mods
-                          that are not the four keywords above are stored in the entry's sModifiers.
-  10.5 #SONGSELECT keys (ParseCourseSongSelect), KEY=value separated by ':'; lists use ',' ('\,' and '\=' escape)
-    TITLE, GROUP, ARTIST, GENRE (comma lists); DIFFICULTY (comma list of difficulty words); METER=lo-hi (official
-    meter); DURATION=lo-hi seconds; BPMRANGE=lo-hi; SORT=<sort>,<index> (e.g. most played, Randomize, grades);
-    GAINLIVES=n; GAINSECONDS=n; MODS=<showcourse|noshowcourse|nodifficult|player mods>.
-    A range value must have first <= last, otherwise the entry is skipped.
+  10.1-10.5 Parameter reference: SUPERSEDED by cref - header tags cref:4, #SONG cref:5, #SONGSELECT cref:6,
+      timed #MODS cref:7, mod vocabulary cref:8, lives/award/gain cref:10, course type and the #LIVES:0
+      trap cref:4, the "||" tag chain cref:4. (The former text here also carried two since-corrected
+      claims - the #LIVES paragraph corrected at 12.15 and a banner-fallback wording corrected in
+      cref:4 - which is why it is removed rather than bannered.) What stays in this file is the fail
+      behaviour below (10.6-10.7, 12), which cref does not duplicate.
   10.6 CAN A .crs MAKE THE COURSE NOT FAIL ON LIFE-BAR DEPLETION?
     Short answer: yes in principle, per entry, with the mod string "failoff" in the #SONG mods field:
         #SONG:Pack/Song:Hard:nodifficult,failoff;
@@ -271,14 +231,11 @@ FILE STATUS
        ("Songs/<pack>/<song>/file"), not full paths.
     b) The pack list was built from the whole scan, so it ignored the existence filter. (A pack list that includes
        packs missing from disk was therefore not a bug in the filter but in the list.)
-  11.2 Where Songs/ can be on Windows [CODE: arch/ArchHooks/ArchHooks_Win32Static.cpp, v1.3.0]: the folder
-    one level above the executable (the install folder) is mounted read-only at "/" (so <install>/Songs is reachable as /Songs); the
-    per-user folder %APPDATA%/ITGmania (the same folder that holds your Cache) is mounted for Announcers, Cache,
-    Courses, Songs and the rest; the install folder is mounted for writing only when Portable.ini exists there.
-    Result [INFERRED, since the cache does not record which one a song came from]: songs can be in the user-data
-    Songs folder, the install Songs folder, or both, and both show up as "Songs/..." in the cache. The user's Cache is
-    in %APPDATA%/ITGmania, so this is a non-portable install; the install folder alone matched none of the songs,
-    so the songs are probably under %APPDATA%/ITGmania/Songs [UNVERIFIED until the user confirms].
+  11.2 Where Songs/ can be on Windows: mount stack canonical at arch:4 (install tree read-only at "/",
+      per-user folder, Portable.ini); course enumeration from the merged tree at cref:23.2. Builder
+      consequence unchanged [INFERRED]: songs can be in the user-data Songs folder, the install Songs
+      folder, or both, and both show up as "Songs/..." in the cache, which does not record which one a
+      song came from.
   11.3 Changes made (make_course_by_rating.py, make_course_gui.py):
     - "Songs location(s)" accepts several folders separated by ';' (CLI: --root "A;B"); a song counts as present if
       its folder exists under ANY of them.
@@ -302,7 +259,7 @@ FILE STATUS
 12. C7 RESULT AND FAIL-HANDLING DETAIL (added 2026-10-28; engine v1.3.0)
   12.1 [OBSERVED by the user 2026-10-28] Course with "failoff" in the mods field of every #SONG: in song 1 the life bar
     emptied and the song did NOT stop; it played to the end; afterwards the overall course failed.
-  12.2 Reading of the result: NOT a confirmation of 10.6, and probably a refutation. The observed behaviour is exactly
+  12.2 [SUPERSEDED by 12.7 - read that first] Reading of the result: NOT a confirmation of 10.6, and probably a refutation. The observed behaviour is exactly
     what FailType_ImmediateContinue ("fail immediately but allow playing the rest of the song") and FailType_EndOfSong
     ("fail if life is at 0 when the song ends") do [CODE: GameConstantsAndTypes.h enum comments; ScreenGameplay.cpp
     ~1953 and ~2005-2021 only stop the song for FailType_Immediate]. Both are common defaults, so the course may simply

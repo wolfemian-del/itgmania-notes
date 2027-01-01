@@ -1,18 +1,43 @@
-ITGMANIA COURSE (.crs) FORMAT - REFERENCE FROM SOURCE (supported / unsupported behaviour)
-REVISION: 2026-12-29-a (22.7 tags after "#SONG:#", backslash selectors; prior 2026-12-27-e: 9.4 attack order; prior 2026-12-27-d: 22.1 upstream report search, StepMania origin; prior 2026-12-27-c: 22.6 dropped entries are lost in the course cache; prior 2026-12-27-b: 22.2 previous-song removal counts charts; prior 2026-12-27-a: 22.1 beta recheck, 22.4 leading whitespace, 22.5 check steps; prior 2026-12-26-a: 22: ranked/random picks at play time and in the course cache; 6.8 points to 22; prior 2026-12-24-a: 21.6 corrected: "._" course files are listed; prior 2026-12-23-b: 21.6 match ignores case; prior 2026-12-23-a: 21 course files on disk: score keys, rename/delete, hidden names; prior 2026-12-21-b: 6.8 play-time index skip; prior 2026-12-21-a: 6.9 SONGSELECT drop rules, section 5 group-random pieces; prior 2026-12-19-a 20.6 CRS-FL source answer; prior 2026-12-15-a) | file: notes/itgmania_course_format_reference.txt | prefix: cref
+ITGMANIA COURSE (.crs) FORMAT, ENUMERATION, RESOLUTION, CACHE AND
+EDIT COURSES - REFERENCE FROM SOURCE (supported / unsupported behaviour)
+========================================================================
+REVISION: 2027-01-01-a (Tier 2 course spoke: self-describing header;
+section 11 completed as the full course-cache account, with 20.6/21.4/
+22.5/22.6 left in place as pointers; new section 23 enumeration and
+EditCourses (21.5/21.6 pointers), new section 24 resolution and trail
+existence; section 21 score identity corrected and expanded; in-place
+fixes in sections 3-6 and 10. Muse research audited by Claude
+2027-01-01, all audit fixes folded; items Claude did not re-check keep
+the author's tags and say so where they occur. Prior 2026-12-29-a: 22.7 tags after "#SONG:#", backslash selectors; prior 2026-12-27-e: 9.4 attack order; prior 2026-12-27-d: 22.1 upstream report search, StepMania origin; prior 2026-12-27-c: 22.6 dropped entries are lost in the course cache; prior 2026-12-27-b: 22.2 previous-song removal counts charts; prior 2026-12-27-a: 22.1 beta recheck, 22.4 leading whitespace, 22.5 check steps; prior 2026-12-26-a: 22: ranked/random picks at play time and in the course cache; 6.8 points to 22; prior 2026-12-24-a: 21.6 corrected: "._" course files are listed; prior 2026-12-23-b: 21.6 match ignores case; prior 2026-12-23-a: 21 course files on disk: score keys, rename/delete, hidden names; prior 2026-12-21-b: 6.8 play-time index skip; prior 2026-12-21-a: 6.9 SONGSELECT drop rules, section 5 group-random pieces; prior 2026-12-19-a 20.6 CRS-FL source answer; prior 2026-12-15-a) | file: notes/itgmania_course_format_reference.txt | prefix: cref
 
 FILE STATUS
-  Status:     ACTIVE; OPEN-CHECKS. Read-only code analysis plus one synthetic parser test. In-game checks (section 16) 2026-10-30:
-              M1, M2, M5, M6/M6b, M7, M8, M10 PASS or matched; M3 pending M3b/M3c (mirror logged, not visible); M9 noteskin did not change;
-              M4 and M11 pending. Details in section 16.
-  Basis:      engine v1.3.0 8a3bf8884a (all [CODE] line numbers). Beta 26d81c1a6f compared (section 15).
-  Topic key:  cref
-  Read when:  writing or debugging .crs files; answering "does tag/mod X work?"; building user docs for courses.
-  See also:   course (notes/itgmania_course_builder_findings.txt) 3, 5.3, 10, 12 (builder script, fail handling);
-              this file SUPERSEDES course:5.3 for #SONGSELECT (escapes work there, 6.3) and adds to course:10.1.
-  Tags:       [CODE] read in source (file:line, v1.3.0)   [INFERRED] reasoned from code, not run
-              [TESTED] synthetic test run by Claude on REAL source text (section 2)   [UNVERIFIED] not determined
-              [OBSERVED] user-run in game. Claude cannot run the game.
+  status:     REFERENCE; OPEN-CHECKS. Read-only code analysis plus one synthetic parser test. In-game checks (section 16)
+              2026-10-30: M1, M2, M5, M6/M6b, M7, M8, M10 PASS or matched; M3 pending M3b/M3c (mirror logged, not visible);
+              M9 noteskin did not change; M4 and M11 pending. Details in section 16. Further open checks: CRS-FL (11),
+              21.3, 22.5, 22.7, 23, 24.
+  basis:      engine v1.3.0 (8a3bf8884a) read from source; beta 26d81c1a6f compared for course/mod files (section 15)
+              and ccdd0d5 for 22.1; Simply Love dd06138 (v5.9.0) for section 19 and the Load New Songs reload (23.6);
+              game not run for the 2027-01-01 additions, Windows not tested.
+  topic key:  cref (course format, enumeration, resolution, cache, edit courses, course score identity)
+  audience:   external-tool authors (ITGmania Librarian first); second, contributors changing course code.
+  read with:  arch:5 (content model/loading), arch:8 (profiles/persistence, course score identity summary);
+              cache:7-9 (song cache; the course cache in section 11 is a different mechanism);
+              write:4 (per-file write verdicts); course:3, 5, 12 (builder script, fail handling).
+              This file SUPERSEDES course:5.3 for #SONGSELECT (escapes work there, 6.3) and course:10.1-10.5.
+  tags:       [CODE] read in source (file:line, v1.3.0)   [INFERRED] reasoned from code, not run
+              [TESTED] synthetic test run on REAL source text (section 2)   [UNVERIFIED] not determined
+              [RAN] executed in an agent sandbox (script/version named where used; Claude audit helpers, g++ 13.3.0)
+              [OBSERVED] user-run in game.
+  Line numbers are valid for v1.3.0 only.
+
+Headline: a course is enumerated at exactly two depths under /Courses
+(root and one group level, 23), parsed by CourseLoaderCRS (3-10),
+resolved to a Trail per steps type and course difficulty (24), and
+cached under Cache/Courses by a lossy rewrite that, under the default
+FastLoad, is trusted on existence alone (11). Profile EditCourses/
+load only for the machine and memory-card profiles, never for local
+profiles (23.8). Course scores key on the exact-case virtual path
+(21).
 
 1. ANSWER
   The code settles parsing and semantics for essentially every tag and mod string; it cannot settle what a theme
@@ -54,12 +79,16 @@ FILE STATUS
   - A value is "#NAME:param:param;" . Tag names are matched case-insensitively by the loader.
   - Text outside "#...;" is ignored, so the "--" documentation lines in CourseFormat.txt are harmless.
   - "//" starts a comment to end of line EVERYWHERE, also inside a value (so "//" cannot appear in a title/path).
-  - A "#" that is the first non-blank character of a line while a value is open ends that value (missing-";" recovery).
+  - A "#" at the start of a parameter while a value is open ends that value (missing-";" recovery,
+    MsdFile::ReadBuf, MsdFile.cpp 44-80): the first non-blank character of a line, and also mid-line
+    where the parameter buffer is empty, e.g. "#SONG:#Pack/..." (22.4, 22.7). [CODE]
   - ":" and ";" end a parameter; ";" ends the value. Parameters are NOT trimmed (newlines/tabs inside a nested
     layout stay in the text), except the recovery case.
-  - Backslash: courses are read with unescape OFF (CourseLoaderCRS.cpp 75, 220). The backslash stays in the string and
-    only protects the next character from acting as a control character. So "#COURSE:Foo\: Bar;" gives the title
-    "Foo\: Bar" (backslash visible) [CODE read, INFERRED display]. Unescaping is done only inside #SONGSELECT lists (6.3).
+  - Backslash: courses are read with unescape OFF (CourseLoaderCRS.cpp 75, 220, 272), so there are no escapes
+    in #SONG or the header tags. The backslash stays in the string and only protects the next character from
+    acting as a control character. So "#COURSE:Foo\: Bar;" gives the title "Foo\: Bar" (backslash visible)
+    [CODE read, INFERRED display]. Unescaping is done only inside the four #SONGSELECT list keys (6.3,
+    ParseCommaSeparatedList 705-728). [CODE; author tag, Claude audit 2027-01-01 did not re-check]
   - Consequence: ":" ";" "#" cannot be used in #COURSE/#DESCRIPTION/#SONG names; an unescaped ":" truncates the field.
 
 4. HEADER TAGS (CourseLoaderCRS.cpp LoadFromMsd 79-224)
@@ -68,10 +97,22 @@ FILE STATUS
   #COURSETRANSLIT:t;   WORKS
   #SCRIPTER:t;         WORKS
   #DESCRIPTION:t;      WORKS
-  #REPEAT:x;           ENDLESS if the lowercased value CONTAINS "yes" ("yes", "YES", "yesterday"). Any other value: no effect.
-  #BANNER:p; #BACKGROUND:p;  paths (relative to the course folder, resolved later). WORKS [path rules not read]
-  #LIVES:n;            max(n,0). n>0 makes an ONI (battery) course; ScreenSelectMusic.cpp 1317-1325 then sets battery
-                       with n lives (course:10.2 correction). The documented "maximum number of lives" is the real meaning.
+  #REPEAT:x;           ENDLESS if the lowercased value CONTAINS "yes" ("yes", "YES", "yesterday"). It only ever
+                       turns on: a later "#REPEAT:no;" does not unset it (102-108). Repeated scalar tags in
+                       general are last-wins. [CODE; accumulation author tag, Claude audit did not re-check
+                       beyond #REPEAT]
+  #BANNER:p; #BACKGROUND:p;  a leading "/" is an absolute VFS path; otherwise the path is relative to the course
+                       file's directory (Course::GetBannerPath/GetBackgroundPath, Course.cpp 1189-1207). With
+                       no usable #BANNER, the fallback is a prefix glob "<basename>*.png/jpg/jpeg/bmp/gif",
+                       first hit (185-197), so "X2.png" matches "X.crs". [CODE; banner prefix match checked in
+                       Claude audit, the rest author tag] #BACKGROUND is never written to the course cache,
+                       so a cached load loses it (11.5).
+  #LIVES:n;            max(n,0) (110). n>0 makes an ONI (battery) course; ScreenSelectMusic.cpp 1317-1325 then sets
+                       battery with n lives (course:10.2 correction). TRAP: "#LIVES:0;" (or negative/non-numeric)
+                       gives m_iLives == 0, not the -1 bar sentinel (Course.h 226): GetCourseType needs >0 for
+                       ONI (Course.cpp 199-209), so the course is NONSTOP, but MenuStart forces Battery whenever
+                       m_iLives != -1 (ScreenSelectMusic.cpp 1317-1325) - a NONSTOP course forcing Battery with
+                       0 lives. [CODE; outcome INFERRED, not run]
   #GAINSECONDS:s;      float, stays in force for EVERY later #SONG until changed (variable never reset, 83/112/140);
                        #SONGSELECT does not use it (152). First entry gain>0 and no #LIVES -> SURVIVAL.
   #METER:n;            custom meter for the Regular (Medium) course difficulty. WORKS
@@ -86,16 +127,35 @@ FILE STATUS
                        Also: typos in tag names are never logged; cached #RADAR lines are not read back. [CODE, same on beta]
   #DISPLAYCOURSE/#COMBO/#COMBOMODE: ignored by design (and so is everything else).
   Course type (Course.cpp 199-209): REPEAT -> ENDLESS; else lives>0 -> ONI; else first entry gain>0 -> SURVIVAL;
-  else NONSTOP. SURVIVAL and ONI both use PLAY_MODE_ONI.
+  else NONSTOP. SURVIVAL and ONI both use PLAY_MODE_ONI. After load the title passes TitleSubstitution
+  ("Courses") (206-213). [CODE; author tag, Claude audit did not re-check]
 
 5. #SONG:<song>:<chart>:<mods>;  (ParseCourseSong 387-555)  [CODE; most of this is course:10.4]
+  Field numbering in this file counts parameters AFTER the tag name (sParams[1..3] in the code); course:3
+  counts the tag name. Extra parameters beyond those read are silently ignored, except #METER, where a
+  parameter count other than 2 or 3 does nothing (114-127). [CODE; author tag, Claude audit did not re-check]
   field 1: Pack/Song (either slash), bare folder or title, "*", "Pack/*", BEST<n>, WORST<n>, GRADEBEST<n>, GRADEWORST<n>.
            Missing song -> entry skipped, course flagged incomplete (pref HideIncompleteCourses, default false, hides it).
+           A bare selector matches the song folder name or the translit full title (subtitle included), first in
+           library order, group compared case-insensitively (Song::Matches, Song.cpp 1876-1890;
+           SongManager::FindSong, SongManager.cpp 1881-1893); three or more slash pieces never resolve
+           (475-494). The "Pack/*" existence test DoesSongGroupExist is case-SENSITIVE (SongManager.cpp
+           878-881), unlike fixed group matching, and "Pack/Sub/*" loads as a group-random pick on "Pack".
+           [CODE; three-or-more-pieces checked in Claude audit, the rest author tag]
+           Ranked prefixes are case-sensitive uppercase only (396-452): "best1" is a fixed-song lookup. BEST/WORST
+           are rejected at load when the zero-based index exceeds the installed song count, BEFORE the 0..500
+           clamp (396-409, 414-427), so on a library of over 500 songs BEST600 gives the 501st; a too-large
+           index on a smaller library drops the entry instead. GRADEBEST/GRADEWORST have no load-time bound
+           check (432-445). "BEST" with no number, zero or negative clamps to index 0. The same clamp applies
+           in #SONGSELECT SORT= (SetCourseSongSort 765-793), and SORT=Randomize,<x> ignores the index. [CODE]
   field 1 group random: any other value ending "*" is split on / and \ with empty pieces dropped. Not exactly 2 pieces
            (e.g. Pack/a/b*) logs "invalid" but does NOT skip: it loads secret with no group limit if the FIRST piece is an
            existing group. "/Pack/a*" is 2 pieces (normal group pick). [CODE ParseCourseSong; RAN 2026-12-21]
   field 2: difficulty word (old-style synonyms, Difficulty.cpp 55-77) or meter "lo..hi" / "n" (official METER).
-           Invalid text -> 3..6 and a log line.
+           Invalid text -> 3..6 and a log line. The meter parse is sscanf("%d..%d") (510-528): "8abc" -> 8..8,
+           "20..10" -> 20..20, "0..0" -> 1..1; an untrimmed " Hard" is not a difficulty word and falls to the
+           3..6 fallback. #SONG takes difficulty OR meter; #SONGSELECT DIFFICULTY and METER both apply (6.4).
+           [CODE; author tag, Claude audit did not re-check]
   field 3: comma list. Four keywords are removed and acted on: showcourse, noshowcourse, nodifficult, awardN
            (needs length > 5, so a bare "award" is just an unknown mod; award0 = gain 0 lives). Everything else
            is stored as the entry's mod string (sections 8, 9). Not validated at load; unknown tokens only reach a
@@ -104,7 +164,9 @@ FILE STATUS
   the pending timed attacks attach to the NEXT entry that resolves (lines 131-142) [CODE].
   Random entries: "*" and "Pack/*" are secret (title hidden) unless showcourse. Selection RNG is seeded per round:
   GAMESTATE->m_iStageSeed + hash(course title) (Course.cpp 537), so the same course looks the same within a round.
-  Same song twice in a row is removed from the candidate list when other candidates exist (602-608).
+  Same song twice in a row (non-Endless only; Endless filters only random picks, 24.5): the previous entry's
+  song is removed from the candidate list for every entry type, fixed repeats included, gated on the
+  matching-CHART count being > 1 (602-608; 22.2). [CODE]
   Chart choice: ALL charts matching the entry's steps criteria are candidates and one is picked with RandomInt
   (Course.cpp ~633, mappedSongs[RandomInt(..)]) [CODE]. With a meter range such as 1..20 that is any chart of the song, so
   the difficulty can differ between courses and rounds [OBSERVED 2026-10-30: M01 easy+hard, M02 hard+medium for the same
@@ -118,19 +180,32 @@ FILE STATUS
       log line. So an unescaped "=" in a value (e.g. inside MODS) skips the entry. Unknown key: logged, ignored, the
       entry continues. Keys are case-insensitive.
   6.2 Keys: TITLE GROUP ARTIST GENRE (comma lists) | DIFFICULTY (comma list) | METER=lo-hi | BPMRANGE=lo-hi |
-      DURATION=lo-hi | SORT=name,index | GAINLIVES=n | GAINSECONDS=n | MODS=list. A key given twice appends.
+      DURATION=lo-hi | SORT=name,index | GAINLIVES=n | GAINSECONDS=n | MODS=list. A repeated key appends
+      only for the list keys (TITLE/GROUP/ARTIST/GENRE) and DIFFICULTY; scalar keys overwrite, last wins,
+      and a second MODS= replaces the mod string while its showcourse/noshowcourse/nodifficult flags persist
+      (ParseCourseSongSelect 557-703). [CODE]
   6.3 Escapes: TITLE/GROUP/ARTIST/GENRE items are split on unescaped "," and passed through SmUnescape, so \, \= \: \;
       \# \\ work there (PR #173 added this). DIFFICULTY, SORT, MODS values are not unescaped.
-  6.4 Matching (SongUtil.cpp SongCriteria::Matches 50-139): GROUP exact and CASE-SENSITIVE (unlike #SONG's Pack/ part);
-      TITLE exact against folder name, #TITLE or #TITLETRANSLIT (not subtitle); ARTIST against #ARTIST or
-      #ARTISTTRANSLIT; GENRE exact on #GENRE; BPMRANGE uses displayed BPMs and needs min >= lo AND max <= hi;
-      DURATION compares the song's music length; locked/disabled and tutorial songs are excluded.
+  6.4 Matching (SongUtil.cpp SongCriteria::Matches 49-139): GROUP exact and CASE-SENSITIVE (unlike #SONG's Pack/
+      part), and pre-filtered by group bucket (StepsUtil::GetAllMatching, StepsUtil.cpp 66-85): a nonexistent
+      group yields no candidates, and GROUP=A,A duplicates A's songs, weighting random/ranked picks. TITLE
+      exact against folder name, #TITLE or #TITLETRANSLIT (not subtitle); ARTIST against #ARTIST or
+      #ARTISTTRANSLIT; GENRE exact on #GENRE; BPMRANGE needs the whole displayed BPM range inside [lo,hi],
+      both bounds set; DURATION compares the song's music length. DIFFICULTY and METER both apply (AND,
+      StepsCriteria::Matches, StepsUtil.cpp 25-64). DIFFICULTY/SORT items are untrimmed; list-key items are
+      trimmed after unescape, so space-padded names are unmatchable. Pool exclusions are criteria-only:
+      tutorials, long/marathon and LOCKED_DISABLED songs are excluded, LOCKED_SELECTABLE is not (Course.cpp
+      583-592 never touches m_Selectable), and fixed #SONG entries bypass song criteria entirely - tutorial,
+      long and locked songs play; only locked charts are excluded (597-600). See 22.3, 24.4. [CODE; author
+      tag, Claude audit did not re-check this item beyond fixed-entry exclusion]
   6.5 Numbers: ParseRangedValue splits on "-", requires first <= last, accepts decimals but METER is cast to int
       (8.9-12 -> 8-12). A single value "8" means 8-8. Docs say "whole numbers only" for BPM/DURATION; the code
       accepts decimals. GAINSECONDS is read with StringToInt (fraction dropped); GAINLIVES int.
   6.6 DIFFICULTY: invalid names are logged and skipped; if all are invalid the entry has no difficulty filter.
   6.7 MODS=: keywords showcourse/noshowcourse/nodifficult only (NO award; use GAINLIVES). Rest = mod string as in #SONG.
-  6.8 If no song matches, the entry is skipped (documented). #MODS before it attach to it.
+  6.8 If no song matches, the entry is skipped at resolution (documented); this does NOT mark the course
+      incomplete - load-time drops and resolution-time omissions are different regimes (24.2). #MODS before
+      it attach to it.
       Same skip at play time when the chosen index (BEST/WORST/... or SORT= n-1) is not below the number of matches,
       even though the parser accepted the entry [CODE Course.cpp GetTrailUnsorted ("iChooseIndex < vSongAndSteps.size()",
       counts matching STEPS; see 22.1: this is not a safe skip), GetTrailUnsortedEndless (">= vpSongs.size()", counts SONGS)]. E.g. SORT=TopGrades,99 with
@@ -307,23 +382,82 @@ FILE STATUS
   - awardN / GAINLIVES: LifeMeterBattery::OnSongEnded adds the entry's gain when > -1, else calls the theme's
     CourseSongRewardLives Lua callback (LifeMeterBattery.cpp 95-110); default -1.
   - #GAINSECONDS: LifeMeterTime adds the entry's seconds at each song start (LifeMeterTime.cpp 107-137); only
-    meaningful for SURVIVAL.
+    meaningful for SURVIVAL. After a resolution-time omission the gain index can misalign (24.3).
   - Priority when several are present: REPEAT > LIVES > GAINSECONDS (Course.cpp 199-209). The RhythmLunatic wiki
     states the opposite order; the code wins. #LIVES with #GAINSECONDS: ONI wins and gain seconds are unused.
 
-11. LOADING, CACHE, WRITER
-  11.1 LoadFromCRSFile (226-296): uses Cache/Courses/<file> when it exists and (FastLoad true [default] or the .crs hash
-       matches). The cache is written after a non-cached load once radar values exist (course:5.5).
-  11.2 Writer (CourseWriterCRS 50-330) re-emits entries from the parsed structure: timed attacks as
-       "#MODS: TIME=%.2f:LEN=%.2f:MODS=..." (reloadable, TESTED), so cached times are rounded to 0.01 s.
-  11.3 Writer/loader mismatches in the #SONGSELECT cache [CODE; effect INFERRED, check M6]:
-       - GENRE is written only if m_bUseSongAllowedList (the resolved-song list flag) is set; the loader sets
-         m_bUseSongGenreAllowedList. So GENRE is never written: after the first load the criterion disappears.
+11. LOADING, CACHE, WRITER (full course-cache account; 20.6, 21.4, 22.5, 22.6 point here)
+  This is a different mechanism from the song cache (cache:7-9): one cache file per course, keyed by the
+  course's virtual path, validated (when validated at all) by a single-file hash, not a directory hash.
+  Do not import song-cache intuitions.
+  11.1 Decision (CourseLoaderCRS::LoadFromCRSFile 226-292): the cache copy Cache/Courses/<mangled> is used
+       iff it exists AND (FastLoad is on OR the stored hash equals the current file hash). FastLoad defaults
+       true (PrefsManager.cpp 187), so by default existence alone decides and the hash is never consulted:
+       an overwritten .crs is not re-read on a plain restart, and a new file at a previously used path is
+       served the old cache. With FastLoad off, a hash mismatch re-reads and rewrites. The in-code comment
+       at 245-247 contradicts the code; do not quote it. [CODE] When a changed course IS re-read is a
+       reload-path question, not a FastLoad-preference question: 23.6.
+  11.2 Filename and collisions: SongCacheIndex::GetCacheFilePath("Courses", m_sPath) (Course.cpp 265-267;
+       SongCacheIndex.cpp 41-66) flattens the path with underscores, e.g. Courses/Group/X.crs ->
+       Courses_Group_X.crs, and the index key strips "=" (MangleName, SongCacheIndex.cpp 148-155).
+       Collisions are real: Courses/A_B/C.crs, Courses/A/B_C.crs and root Courses/A_B_C.crs all map to
+       Courses_A_B_C.crs [CODE; RAN Claude audit, real GetCacheFilePath compiled with stubs, g++ 13.3.0].
+       Effect: group A loads before A_B, writes the cache file, and the next course to load finds it and,
+       under default FastLoad, reads it - so one course can load showing the OTHER course's songs and
+       title. With FastLoad off each notices a hash mismatch and rewrites, so the clash is a FastLoad-on
+       effect. [CODE; effect INFERRED, check in 23.9] Case-variant paths are not a live two-course clash:
+       one folder cannot hold both on a case-insensitive filesystem, and across mounts the listing already
+       merges them (23.4); at most a rename-over-time issue. [INFERRED]
+  11.3 The hash is not a content hash for loose files: GetHashForFile is driver hash + size
+       (RageUtil_FileDB.cpp 108-115); the direct driver contributes the modification time (on Windows the
+       100-nanosecond write time, RageFileDriverDirectHelpers.cpp, so a same-size edit inside one tick is
+       not a practical risk; a copy preserving both size and timestamp would pass [INFERRED]), while the
+       ZIP driver contributes a CRC32 of the contents (RageFileDriverZip.cpp 163-165), so for packaged
+       courses the hash IS content-derived. A loose<->ZIP shadow switch can therefore pass or fail for
+       non-content reasons. A missing index entry reads as 0: FastLoad off re-reads and rewrites; FastLoad
+       on never consults the index. [CODE]
+  11.4 Write conditions: the cache is written only after a non-cached load, and only if m_RadarCache is
+       non-empty (281-290); the index is written per course. A course whose entries all dropped never
+       caches (early return 213-215) and re-parses on every load; a partially dropped course caches only
+       the survivors, so installing the missing songs later does not restore the dropped entry while the
+       cache stands (formerly 22.6). A fully fixed course with no resolvable trail likewise never caches.
+       Courses with random/ranked picks do get radar entries and so do cache. Recovery from a stale or
+       survivor-only cache: delete the Cache/Courses file, or change the .crs and run a full Reload
+       (23.6). [CODE; recovery INFERRED]
+  11.5 Writer losses (CourseWriterCRS::Write 50-124, WriteCourseEntry, WriteSongSelectCourseEntry
+       254-306): the cache is a re-emission from the parsed structure, not a copy, and it is lossy.
+       - #BACKGROUND is never written (banner only, 72-74): a cached load loses the background. [CODE]
+       - GENRE is written only if m_bUseSongAllowedList is set; the loader sets m_bUseSongGenreAllowedList.
+         So GENRE is never written: after the first load the criterion disappears. (Beta identical, 15.)
        - DURATION and BPMRANGE are written only if BOTH min and max > 0; a range starting at 0 is dropped.
-       - GAINSECONDS is written as float but read as int.
-       - METER written only if both > 0.
-       Net: a course may behave differently on the second launch. (Beta identical for GENRE, 15.)
-  11.4 #STYLE is written (when styles exist) but never read, and styles are never set, so it is never written.
+         METER likewise only if both > 0. DURATION is truncated to int (292-296); GAINSECONDS is written
+         as float but read as int.
+       - #SONGSELECT GAINLIVES=0 is dropped (written only if >0, 301-303) while a #SONG award0 survives
+         (written if >-1, 204-209).
+       - Secret entries write "noshowcourse" and non-secret ones write nothing, so showcourse on "*" /
+         "Pack/*" is lost on a cached load (they default to secret; formerly 22.5).
+       - The selector is written as group/song or group/* with no leading "/", so the 22.4 leading-slash
+         and backslash workarounds do not survive a cached load. A fixed entry writes its typed group
+         spelling, or none if it was bare (169-178), so a bare-selector entry can re-resolve to a
+         different same-named song from cache; difficulty is rewritten as the enum name (187-189).
+       - Timed attacks are written "#MODS: TIME=%.2f:LEN=%.2f:MODS=..." (reloadable, TESTED), so cached
+         times are rounded to 0.01 s.
+       - #RADAR lines in the cache are never read back (the "||" chain, 151-168; section 4) and bFromCache
+         suppresses recalculation (219-221), so a cache-loaded course has an empty RadarCache.
+       - #STYLE is written (when styles exist) but never read, and styles are never set, so it is never
+         written.
+       Net: a cached course can differ from its .crs, and may behave differently on the second launch.
+       [CODE; effects INFERRED unless noted; checks M6, 22.5]
+  11.6 Damaged cache, version wipe, orphans: a damaged Cache/Courses copy has no fallback to the .crs
+       [CODE], but the course object is retained empty - resolvable by path, invisible on the wheel only
+       via IsPlayableIn (23.3), and blocking LoadAdditions re-reads (23.6). A cache-version mismatch
+       empties Cache/Courses/ too (SongCacheIndex::ReadCacheIndex, SongCacheIndex.cpp 87-121;
+       FILE_CACHE_VERSION 232, Song.cpp 69), so deleting index.cache alone wipes the course caches as
+       well as the song caches (arch:5 warning). Orphan cache files are never pruned: a deleted .crs stops
+       enumerating and its cache remains. NeverCacheList does not apply to courses. Edit courses (23.8)
+       and autogen courses never touch this cache. [CODE]
+  Check CRS-FL (open): play a course, save a reorder from another program, restart (old order expected
+  under FastLoad), then full Reload (new order expected; 23.6).
 
 12. LUA API (ADD_METHOD in Course.cpp, Trail.cpp)
   CourseEntry: GetSong, IsSecret, IsFixedSong, GetGainSeconds, GetGainLives, GetNormalModifiers (the per-entry mod
@@ -480,7 +614,7 @@ FILE STATUS
 
 18. OPEN / NEXT
   - User: (Reddit thread and PR #173 page received, section 14); run M1-M11 with the generated test pack (tools/course/make_cref_test_pack.py).
-  - Simply Love course screens/Lua: partly read 2026-11-22, see section 19. Not read: path resolution of #BANNER; SORT semantics; hide-lights level.
+  - Simply Love course screens/Lua: partly read 2026-11-22, see section 19. Not read: SORT semantics; hide-lights level. (#BANNER path resolution read 2027-01-01, section 4.)
   - Possible patches (none written): fix the "||" tag chain; write GENRE/min-0 ranges to the cache; correct
     Docs/CourseFormat.txt (D1-D3).
 
@@ -530,38 +664,69 @@ FILE STATUS
        first entry of a "#GAINSECONDS:60;" course turns it from SURVIVAL to NONSTOP unless the tag precedes the new
        first entry; GetCourseType reads only the first loaded entry's gain; a #MODS before an unresolved #SONG lands
        on the next entry that loads. [TESTED on the retyped loop, consistent with 4 and 5]
-  20.6 FastLoad (section 11.1): with the default FastLoad=true an existing Cache/Courses file is used without
-       comparing the .crs hash (CourseLoaderCRS.cpp 241-254). Source answer (2026-12-19, cache dispatch):
-       CourseLoaderCRS::LoadFromCRSFile uses the Cache/Courses copy when it exists and FastLoad is on; with
-       FastLoad off it re-reads when GetHashForFile(.crs) differs from the stored hash. So an overwritten .crs
-       is re-read after an in-game Reload Songs/Courses (which turns FastLoad off, cache:8) and NOT after a
-       plain restart [CODE]. A damaged course cache copy drops the course with no fallback to the .crs [CODE].
-       In-game check CRS-FL (play a course, save a reorder from another program, restart, see which order
-       appears; then Reload) remains OPEN.
+  20.6 FastLoad and the course cache: see section 11 (decision 11.1, collisions 11.2, damaged cache 11.6)
+       and 23.6 for which reload paths re-read a changed .crs. Check CRS-FL is stated in 11.6.
 
-21. RENAMING AND DELETING COURSE FILES (added 2026-12-23 for Proposal 0040; v1.3.0 8a3bf8884a; source read, nothing run in game)
-  21.1 Course scores in Stats.xml are keyed by CourseID = the course path without the leading "/" (autogen: full
-       title) (CourseUtil.cpp, CourseID::FromCourse/CreateNode). Lookup by path ignores case
-       (SongManager::GetCourseFromPath). A renamed file therefore starts without visible scores; a file later given
-       the old name inherits them. [CODE]
-  21.2 Profile::LoadCourseScoresFromNode: an unresolved path is re-attached to the first course whose path ENDS with
-       the old file name (no "/" boundary): "Stamina.crs" matches "Hard Stamina.crs". [CODE]
-  21.3 HighScoreList::LoadFromNode calls Init(), so a re-attached entry read after the target's own entry replaces
-       that trail's list, and the next save writes the result. [CODE for the replace; loss INFERRED, not tested]
+21. RENAMING AND DELETING COURSE FILES, COURSE SCORE IDENTITY (added 2026-12-23 for Proposal 0040;
+    expanded 2027-01-01; v1.3.0 8a3bf8884a; source read, nothing run in game)
+  21.1 Course scores are a two-level key: CourseID -> TrailID (std::map<CourseID, HighScoresForACourse>,
+       Profile.h 335; Profile.cpp 728-741). CourseID::FromCourse (CourseUtil.cpp 563-583): a non-autogen
+       course keys on sPath = m_sPath minus one leading "/"; an autogen course keys on sFullTitle =
+       GetTranslitFullTitle() (Course.cpp 353-361). TrailID is steps type + course difficulty only
+       (TrailUtil.cpp 32-40). The map key compares EXACTLY, case included (CourseUtil.h 94-99), even
+       though resolution ignores case (SongManager::GetCourseFromPath, SongManager.cpp 1826-1838): a
+       case-only rename therefore orphans the visible scores, and the next save writes both spellings.
+       [CODE mechanism; effect INFERRED] Renaming or moving the file or its group folder is a new key;
+       the old scores are retained (save skips only never-played entries, Profile.cpp 2163-2166) and are
+       inherited by a different file later placed at the old path. Content edits never orphan. The
+       physical mount is irrelevant; the virtual path is the key [INFERRED from the VFS]. Edit courses
+       key on their profile path (SongManager.cpp 2378-2396; CourseLoaderCRS.cpp 317); moving one
+       between profiles rekeys it [INFERRED]. XML form: <CourseScores><Course Path="Courses/Group/Name.crs">
+       (or FullTitle=) <Trail StepsType= CourseDifficulty=> <HighScoreList> (CourseUtil.cpp 606-618;
+       TrailUtil.cpp 58-65; Profile.cpp 2149-2188). On load Path wins over FullTitle; a legacy
+       AdditionalCourses/ prefix is rewritten to Courses/ (620-633); the leading slash is stripped only
+       in FromCourse, so a legacy Path="/Courses/..." is a different key [INFERRED]. [CODE; XML skeleton
+       and TrailID fields author tag, Claude audit 2027-01-01 did not re-check]
+  21.2 Suffix re-attach: Profile::LoadCourseScoresFromNode (Profile.cpp 2190-2256) re-attaches an
+       unresolved path to the first course in m_pCourses order whose m_sPath ENDS with the old file name,
+       case-insensitively, with no "/" boundary: "Stamina.crs" matches "Hard Stamina.crs". The key is
+       rewritten, so the migration is permanent. [CODE]
+  21.3 HighScoreList::LoadFromNode calls Init() (HighScore.cpp 600-601), so whichever of the target's own
+       entry and a re-attached entry is read LATER replaces that trail's list, play counts included
+       (replaced, not summed), and the next save writes the result. For path-based orphans which list
+       wins depends on the map sort order, so the "read after the target" condition matters. [CODE for
+       the replace; loss INFERRED, not tested]
        Check: play courses "Stamina" and "Hard Stamina" on a test profile, delete Stamina.crs, restart, view Hard
        Stamina records (back up Stats.xml first).
-  21.4 Cache/Courses is keyed by path, so a new file under a previously used path is served from the old cache while
-       FastLoad is on (20.6, 11.1; CalculateRadarValues runs on every uncached load, CourseLoaderCRS.cpp 214-221).
-       [CODE; visible effect INFERRED]
-  21.5 The install folder is mounted at "/" (ArchHooks::MountInitialFilesystems), so <install>/Courses is part of
-       /Courses beside the user-data Courses folder. [CODE]
-  21.6 CORRECTED 2026-12-24: course and course-group listings KEEP "._*" names. SongManager::InitCoursesFromDisk
-       lists with bReturnPathToo=true, so StripMacResourceForks (in RageFileManager::GetDirListing and again on the
-       group list) sees full paths starting "/" and never matches (same as enum F3). How the game then treats a
-       binary "._x.crs" file was not traced [UNVERIFIED]. A file or folder "ignore-NAME" hides itself and NAME
-       (RageFileDriverDirectHelpers.cpp ignore-marker block; its comment describes a different ".ignore" suffix),
-       ignoring case (RageUtil_FileDB.h, File::SetName). Course GROUP folders ending CVS, .svn or .hg are dropped
-       (StripCvsAndSvn; enum F2). [CODE]
+  21.4 Course cache keyed by path: see 11.1-11.2.
+  21.5 Where /Courses comes from (install tree, user data, additional folders, Packages): see 23.2.
+  21.6 Listing filters ("._*" kept, ignore-NAME, CVS/.svn/.hg group folders): see 23.4.
+  21.7 Autogen orphans re-attach to the first course, and it is the orphan that normally loses. An
+       autogen CourseID has no path, so the 21.2 fallback compares an empty file name:
+       Right(path,0) == "" and CompareNoCase("","") == 0 (StdString.h 77-85), so the first loaded
+       course always matches. [CODE; match RAN Claude audit, real CompareNoCase/Right compiled with
+       stubs, g++ 13.3.0] But scores are written from a std::map ordered by path, then title
+       (CourseID::operator<, CourseUtil.h), an empty path sorts first [RAN, std::map model, Claude
+       audit], and XML children keep file order (XmlFile.h, vector) [CODE]. So in a game-written
+       Stats.xml the orphan loads FIRST: if the first course has its own record for the same trail, that
+       record loads later and replaces the orphan's, and the orphan's data is gone at the next save; if
+       it has none, the orphan's scores stay under that course; several orphans on one trail each
+       replace the one before. A hand-reordered file could instead put the orphan last, in which case
+       it would replace the first course's list (21.3). [INFERRED effects, not run; check in 23.9]
+       Feeding this: the stored autogen title is the translit title, but resolution compares the
+       display title (GetCourseFromName, SongManager.cpp 1840-1852) and ShowNativeLanguage defaults
+       true (PrefsManager.cpp 216), so an artist oni course whose translit and native titles differ
+       (CourseUtil.cpp 329-365) can fail resolution on every load. [CODE; UNVERIFIED in game]
+  21.8 Who gets a course score: machine and player profiles use the same class, map and XML. Commit is
+       StageStats::FinalizeScores(false) (ScreenGameplay.cpp 2876) into
+       ProfileManager::AddCourseScore (ProfileManager.cpp 1244-1282): the player profile iff persistent;
+       the machine profile iff PercentDP >= MinPercentageForMachineCourseHighScore (default 0.0001,
+       PrefsManager.cpp 238-241; a 0% score never reaches the machine profile). Play count is recorded
+       earlier, at course start (ScreenGameplay.cpp 541-544; ProfileManager.cpp 1285-1294), so a
+       played-but-scoreless machine entry persists. A failed course score IS saved (StageStats.cpp
+       279-392; the skip at 356-373 is summary-only); battle/rave, SaveScore off, disqualified and
+       autoplay scores are not. List caps: player 3, machine 10 (PrefsManager.cpp 266-267). [CODE;
+       author tag, Claude audit 2027-01-01 did not re-check the save gates or caps]
 
 22. RANKED AND RANDOM #SONG PICKS (added 2026-12-26 for Proposal 0041, PR #423; v1.3.0 8a3bf8884a; nothing run in game)
   22.1 Non-Endless ranked pick with index >= matching SONGS but < matching CHARTS reads past vpSongs (6.8); crash
@@ -577,27 +742,21 @@ FILE STATUS
        literal. [CODE; RAN: Python 3.13.18 port of the pick logic only]
        The removal test counts CHARTS (vSongAndSteps.size() > 1), then drops every chart of the previous song:
        if only that song matches but with 2+ charts (meter range/Edit), the entry is skipped. [CODE]
-  22.3 The pool for */Pack/*/ranked picks excludes tutorials, locked songs, and long/marathon songs
-       (soc.m_iMaxStagesForSong = 1, Tutorial_No, Locked_Unlocked). Grade ranking counts machine grades over all
+  22.3 The pool for */Pack/*/ranked picks excludes tutorials, LOCKED_DISABLED songs (not
+       LOCKED_SELECTABLE), and long/marathon songs
+       (soc.m_iMaxStagesForSong = 1, Tutorial_No, Locked_Unlocked); fixed entries bypass these criteria
+       (6.4, 24.4). Grade ranking counts machine grades over all
        difficulties of the steps type (Profile::GetGrades). BEST/WORST load-time drop is index > installed songs,
        so rank N+1 still loads. [CODE]
   22.4 Selector traps: "#SONG:#Pack/...": '#' at the start of a parameter passes ReadBuf's line-start test, the
        selector reads EMPTY and the entry is dropped; a space or tab before '#' does not help. A pack starting BEST/WORST/GRADEBEST/GRADEWORST is read as a
        ranked pick, fixed songs included. A leading "/" avoids both on the FIRST load, but see 22.5.
        [RAN: real ReadBuf + ParseCourseSong selector block, g++ 13.3.0, stubbed SONGMAN]
-  22.5 Course cache (CourseWriterCRS::WriteCourseEntry) writes "noshowcourse" for secret entries and nothing for
-       non-secret ones, so showcourse on "*" / "Pack/*" is lost on a cached load (they default to secret). It writes
-       the selector as group/song or group/*, without any leading "/", so 22.4's workaround does not survive.
-       Courses with picks do get a cache (CalculateRadarValues). [CODE; effect INFERRED]
+  22.5 Cache rewrite losses for picks (showcourse lost, selector written without a leading "/"): see 11.5.
        Checks: (a) show a "*" entry under a NEW course name with the game closed, start and look, restart and
-       look again (an already cached path is not re-read at restart, 20.6); (b) on a small library, play a
+       look again (an already cached path is not re-read at restart, 11.1); (b) on a small library, play a
        non-repeat course with a meter-range BEST rank between the song and chart counts (back up first).
-  22.6 An entry that ParseCourseSong drops (BEST/WORST index > installed songs, missing group, missing fixed song)
-       is absent from the loaded Course, and LoadFromCRSFile (281-288) then writes the cache from the surviving
-       entries only (CourseWriterCRS::Write loops m_vEntries), when m_RadarCache is non-empty. That cache is used
-       under FastLoad, and with FastLoad off while the .crs hash is unchanged (242-254), so installing the songs or
-       pack later does not restore the entry. No cache is written if every entry was dropped. [CODE]
-       Recovery: delete the Cache/Courses file, or change the .crs and Reload Songs/Courses. [INFERRED]
+  22.6 Dropped entries stay dropped in the cache (survivor-only cache): see 11.4.
   22.7 What happens to the rest of a "#SONG:#..." line (extends 22.4). The '#' ends the SONG value (dropped, empty
        selector) and STARTS A NEW TAG named by the following text, which LoadFromMsd dispatches like any other.
        "#SONG:#SONG:Pack/Song:Medium:;" drops one entry and LOADS Pack/Song; "#SONG:#GAINSECONDS:30..." sets gain;
@@ -608,3 +767,129 @@ FILE STATUS
        skipped. The cache rewrite (22.5) applies to them too [INFERRED].
        [RAN: v1.3.0 MsdFile::ReadBuf + ParseCourseSong selector branches, g++, stubbed song library; not in game]
        Check: a course with one fixed song plus a pick from an absent pack; load, add the pack, restart and Reload.
+
+23. ENUMERATION AND EDITCOURSES (added 2027-01-01; v1.3.0 8a3bf8884a; source read, nothing run in game)
+  23.1 Two depths only. SongManager::InitCoursesFromDisk (SongManager.cpp 1247) lists group directories
+       under Courses/* (1258-1259), appends the root Courses/ itself (1264), and lists *.crs in each.
+       Root courses load; Courses/A/B/x.crs never enumerates. [CODE]
+  23.2 Contributors to the merged /Courses: the install tree (read-only via "/"), user-data Courses/,
+       AdditionalFolders* trees containing Courses/, AdditionalCourseFoldersReadOnly then
+       AdditionalCourseFoldersWritable (StepMania.cpp 832-835, MountFolders 715-725), and Packages ZIPs
+       mounted at "/" (MountTreeOfZips 686-713), so a packaged course must be Courses/<group>/x.crs or
+       Courses/x.crs from the archive root. The deprecated AdditionalCourseFolders overwrites the
+       Writable value (PrefsManager.cpp 554-555). Mount mechanics in general: arch:4, enum. [CODE]
+  23.3 Group name is positional: the penultimate path component iff the path has at least 4 parts
+       (LoadFromCRSFile, CourseLoaderCRS.cpp 233-240); root courses get group "". There is no Pack.ini
+       analogue for courses; RefreshCourseGroupInfo (SongManager.cpp 2283) registers the names present,
+       including "". Retention: the only post-load filter is HideIncompleteCourses (preference, default
+       false, SongManager.cpp 90-91, 1306-1309). Empty and unreadable courses are retained
+       (InitCoursesFromDisk ignores the LoadFromCRSFile return, 1304) and are invisible on the wheel only
+       via IsPlayableIn (MusicWheel.cpp 1192-1196); a zero-surviving-entry course still loads
+       (LoadFromMsd returns true, 215-217) with no trail. [CODE]
+  23.4 Load order and filters. Groups and files sort CompareNoCase ascending (RageUtil.cpp 894-907;
+       SongManager.cpp 1265, 1274); the root is pushed as the literal "Courses/" against groups spelled
+       "/Courses/<group>", so root courses load AFTER every group [CODE; order RAN Claude audit,
+       CompareNoCase/sort model, g++ 13.3.0]. Autogen courses are appended after disk courses
+       (InitAll, SongManager.cpp 154-168); profile edit courses are appended at profile load (23.8).
+       Wheel order is a separate sort (MusicWheel.cpp 1093-1213). Group folders ending CVS/.svn/.hg are
+       dropped (StripCvsAndSvn, 1260; RageUtil.cpp 1052-1057 - the .svn check is case-sensitive, CVS/.hg
+       are not); an "ignore-NAME" marker hides NAME per direct-driver directory
+       (RageFileDriverDirectHelpers.cpp 324-347; ZIP drivers have no ignore handling); "._*" names are
+       kept (full-path listings, RageUtil.cpp 1060-1066; formerly 21.6); the .crs extension match is
+       ASCII-case-insensitive, so ".CRS" loads (RageUtil_FileDB.cpp 16-66); a DIRECTORY named x.crs
+       lists and yields an empty course object. [CODE; CVS/.svn case rules, ignore-NAME, extension case
+       and the x.crs directory are author tags - Claude audit 2027-01-01 did not re-check them]
+  23.5 Duplicates: the same virtual path from several mounts is one listing entry (union + dedup,
+       RageFileManager.cpp 556-563) and reads take the most-recently-mounted driver (702-707);
+       case-variant duplicates dedup to one, surviving spelling not guaranteed (unstable sort) [CODE;
+       winner INFERRED; author tag, Claude audit did not re-check which mount wins]. The same title or
+       filename in different groups both load; GetCourseFromPath/GetCourseFromName are case-insensitive
+       first-match (SongManager.cpp 1826-1850). There is no duplicate detection. [CODE]
+  23.6 Reload paths. LoadAdditions (SongManager.cpp 262-271) skips already-resolving paths (1282-1289):
+       changed files are not re-read and deleted ones are not removed; autogen courses are rebuilt
+       (163-166); edit courses are untouched. A full Reload (176-260) frees everything and re-runs
+       InitAll, and ScreenReloadSongs calls SongManager::Reload(false), which forces FastLoad off for
+       the whole reload whatever the preference - so a full Reload re-reads changed courses even with
+       FastLoad on. Which screen runs is the only condition: ScreenReloadSongs is a full reload
+       (_fallback sets OnlyLoadAdditions=false), while Simply Love sets OnlyLoadAdditions=true for
+       ScreenReloadSongsSSM (metrics.ini 252-255), which the sort menu's "Load New Songs" opens
+       (SortMenu_InputHandler.lua 128): new courses appear, changed ones are not re-read. FastLoad being
+       on is a condition only of the plain-restart half (11.1). ZIP drivers ignore directory-cache
+       flushes, so an added or removed package needs a restart. [CODE; ZIP flushing author tag, Claude
+       audit did not re-check]
+  23.7 Other course sources. Extra-stage courses (Songs/<group>/extra1.crs,
+       SongManager::GetExtraStageInfoFromCourse 1620-1644) go through the same loader and cache, keyed
+       by their Songs/... path - an enumeration site outside /Courses. Autogen kinds are per-group
+       endless/nonstop and artist oni (CourseUtil::Autogen*, CourseUtil.cpp 278-371); an autogen course
+       has no file and keys its scores by translit full title (21.1). [CODE]
+  23.8 EditCourses identity and who loads them. An edit course is one with
+       m_LoadedFromProfile != ProfileSlot_Invalid (Course::IsAnEdit, Course.h 196), stored flat as
+       <profile>/EditCourses/*.crs (Profile.cpp 71); the directory is created on profile save iff
+       ProfileCourseEdits is on (default true, ProfileManager.cpp 54-55; Profile.cpp 1436-1438). They
+       are loaded for the machine profile (LoadMachineProfileEdits, ProfileManager.cpp 950-956, at
+       startup and after Reload; ScreenOptionsManageEditSteps::BeginScreen also loads machine edit
+       courses) and for memory-card profiles (LoadProfileFromMemoryCard 331-343, every fallback
+       directory). A LOCAL profile's EditCourses/ is never loaded - no caller loads it, so a .crs in
+       Save/LocalProfiles/<id>/EditCourses/ is inert; the same is true of a local profile's step Edits/.
+       [CODE - exhaustive caller grep]
+  23.9 Edit-course mechanics and lifecycle. SongManager::LoadCourseEditsFromProfileDir (2378-2395):
+       flat listing, no sort, group "", no cache, no incomplete filter, 32 KB cap
+       (MAX_EDIT_COURSE_SIZE_BYTES, CourseLoaderCRS.cpp 31, 299-305), parsed with bFromCache=true (no
+       radar, no cache write; LoadEditFromFile 294-324). Oversize or unreadable files add nothing; a
+       zero-entry file still adds. LoadEditFromBuffer (326-340) has no caller - dead code. The cap
+       MAX_EDIT_COURSES_PER_PROFILE = 20 (SongManager.h 38) subtracts the count of profile STEP edits
+       (GetNumEditsLoadedFromProfile 2397-2413), so 20 or more step edits means zero edit courses load,
+       silently; the manage screen's cap is 32 across all slots (EditCourseUtil::MAX_PER_PROFILE,
+       CourseUtil.cpp 410). Memory-card fallback directories can each contribute to the cap and
+       duplicates are not deduped [author tag, Claude audit did not re-check]. Create/save/delete are
+       machine-centric: ManageCourses reloads machine edits on entry
+       (ScreenOptionsManageCourses.cpp 124-137); "Create New" allocates in memory before any file
+       exists (175-188), and EditCourseUtil::LoadDefaults (CourseUtil.cpp 529-562) has an inverted name
+       loop - with no saved edit courses it never breaks, so the default name is "Workout 10000"
+       [CODE; on-screen effect INFERRED]. RenameAndSave (417-440) always writes to the MACHINE profile,
+       even for a memory-card course, and a rename changes the CourseID path (21.1). Names are at most
+       16 characters, may not contain \/:*?"<>|, and the conflict check covers loaded edits only
+       (465-499). RemoveAndDeleteFile (442-456) then calls LoadMachineProfile(); a deleted memory-card
+       edit object stays in m_pCourses [INFERRED]. Service-menu copy/sync/clear act flatly
+       (ScreenServiceAction.cpp 44-65, 234-252, 345-349) [author tag, Claude audit did not re-check].
+       Unload is FreeAllLoadedFromProfile (2423-2460); LoadAdditions leaves edit courses stale (23.6).
+       [CODE unless noted]
+  Open checks (none run): cache clash - make Courses/A/B_C.crs and Courses/A_B/C.crs with different
+  songs, start the game, compare what each shows (11.2). Autogen orphan - on a throwaway profile with
+  Stats.xml backed up, play an autogen course, remove its song group, restart, view the first course's
+  records (21.7). Load New Songs - edit a loaded course, use the sort-menu item, then a full Reload,
+  and note which shows the change (23.6). Root-courses-load-last ordering, case-variant dedup spelling
+  winner, LoadDefaults visible name, memory-card edit delete leaving a stale object.
+
+24. RESOLUTION AND TRAIL EXISTENCE (added 2027-01-01; v1.3.0 8a3bf8884a; source read, nothing run in game)
+  24.1 Course-difficulty significance gate: a non-Regular trail does not exist unless at least one
+       entry's chart actually changed slot under the difficulty shift; nodifficult on every entry (the
+       builder default, course:3) means only the Regular trail exists, and a custom #METER:Difficult:n
+       does not conjure one (Course::GetTrailUnsorted, Course.cpp 571, 640-663, 757-759). [CODE]
+  24.2 Two unresolved regimes. Load-time drops (fixed song missing, group missing, BEST/WORST index too
+       large, malformed #SONGSELECT) set m_bIncomplete and can hide the course (LoadFromMsd 131-155;
+       SongManager.cpp 1306-1309). Resolution-time non-matches (criteria match nothing, no chart for
+       the steps type/difficulty/meter, choose-index out of range) silently omit the trail entry, do
+       not set incomplete, and can null the whole trail (Course.cpp 611-613, 633-639, 759;
+       GetTrailSorted 416-465). [CODE]
+  24.3 Gain misalignment after a resolution-time omission: LifeMeterBattery::OnSongEnded
+       (LifeMeterBattery.cpp 100-104) and LifeMeterTime::OnLoadSong (LifeMeterTime.cpp 111-112) index
+       m_vEntries[trail position], so an earlier omission shifts later songs onto the wrong entry's
+       gain. [CODE indexing; INFERRED effect; no in-game check]
+  24.4 Fixed versus criteria asymmetry: fixed entries bypass song criteria (tutorial, long and locked
+       songs play; only locked charts are excluded, Course.cpp 597-600), while criteria and pool picks
+       exclude tutorials, long/marathon and LOCKED_DISABLED songs and do not exclude
+       LOCKED_SELECTABLE (583-592). See 6.4, 22.3. [CODE; LOCKED_SELECTABLE author tag, Claude audit
+       did not re-check]
+  24.5 Randomness split and Endless differences. Song shuffle and ranked sort use a per-course seeded
+       RNG (stage seed + title hash, Course.cpp 537); chart choice among matching charts uses the
+       global RandomInt (636, 866) and is re-rolled on trail regeneration. Trails are cached per
+       (steps type, course difficulty); non-fixed trails regenerate on a stage-seed change
+       (Course::GetTrail 367-389, RegenerateNonFixedTrails 1076-1090). Endless differs from 22.2 beyond
+       avoidance: avoidance applies only to random picks; a fixed entry with no matching chart falls
+       back to a chart chosen the same way each time (GetAllMatchingEndless, StepsUtil.cpp 100-130),
+       ignoring difficulty and meter, rather than being omitted (GetTrailUnsortedEndless,
+       Course.cpp 762-969); the shift formula also differs (876-884). [CODE]
+  Open checks (none run): gain misalignment after an omission (24.3); #LIVES:0 battery outcome
+  (section 4); background loss on a cached load (11.5); case-only course rename against visible
+  scores (21.1).
