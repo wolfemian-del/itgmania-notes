@@ -1,6 +1,6 @@
 ITGMANIA SONG CACHE FILE FORMAT - SPEC FOR THE FEATURE EXTRACTOR (v1.3.0)
 =========================================================================
-REVISION: 2026-12-19-a | file: notes/itgmania_cache_format_spec.txt | prefix: cache
+REVISION: 2027-01-01-a (8: Simply Love DOES override OnlyLoadAdditions for ScreenReloadSongsSSM; prior 2026-12-19-a) | file: notes/itgmania_cache_format_spec.txt | prefix: cache
 
 FILE STATUS
  status:     REFERENCE
@@ -214,8 +214,12 @@ Used by: extract_chart_features.py (stage 2).
   (section 7). Pack.ini/Series changes are not a cache matter at all
   (section 11).
   Reload: ScreenReloadSongs reads theme metric OnlyLoadAdditions
-  (_fallback/metrics.ini sets it false; bundled Simply Love does not
-  override it [CODE grep of Themes/; other themes UNVERIFIED]). With it
+  (_fallback/metrics.ini sets it false). CORRECTED 2027-01-01: bundled
+  Simply Love (submodule dd06138) sets it TRUE for one screen,
+  ScreenReloadSongsSSM (metrics.ini 252-255), which the sort menu's
+  "Load New Songs" opens (SortMenu_InputHandler.lua:128); it inherits
+  from ScreenReloadSongs and loads additions only [CODE; not run; other
+  themes UNVERIFIED]. With it
   false, SongManager::Reload(false) sets FastLoad false for the whole
   reload, re-runs InitAll, restores it [CODE: SongManager.cpp 176-260,
   ScreenReloadSongs.cpp 70-80]. That catches content changes inside the
