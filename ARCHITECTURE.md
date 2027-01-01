@@ -1,6 +1,6 @@
 # ITGmania architecture
 
-> Status: published draft, revision 2027-01-01-a. Panel-reviewed
+> Status: published draft, revision 2027-01-01-b. Panel-reviewed
 > (Grok, accuracy; ChatGPT-6, cold reader) against revision
 > 2026-12-15-a; content enumeration (§4–§5), the cache (§5), and
 > write-side hazards (§4, §8) deepened from Claude's deep-inspection
@@ -1254,8 +1254,7 @@ unless stated.
   (§5). [CODE]
 - **`#SONGSELECT` course entries** — criteria-based course entries
   (title/group/artist/genre/difficulty/meter/BPM/duration filters with
-  sorting), read by `CourseLoaderCRS::ParseCourseSongSelect`; the
-  shipped course documentation flags nothing else as ITGmania-specific
+  sorting), read by `CourseLoaderCRS::ParseCourseSongSelect`
   (cref:6, cref:13-14). [CODE]
 - **Chart statistics in the cache** — `#TECHCOUNTS`, `#PEAKNPS`,
   `#NOTEANNOTATIONS`, and `#GROOVESTATSHASH` are written to and read from

@@ -1,5 +1,6 @@
 ITGMANIA COURSE BUILDER (COURSES FROM MODELED DIFFICULTY) - FINDINGS
-REVISION: 2027-01-01-a (Tier 2 course fold: section 1 root-or-group fix;
+REVISION: 2027-01-01-b (pointers to removed 10.2/10.3 text repointed to
+cref:4; prior 2027-01-01-a Tier 2 course fold: section 1 root-or-group fix;
 5.3 scoped to #SONG/headers, 5.5 and 10.1-10.5 and 11.2 shrunk to cref/
 arch pointers, 12.2 bannered superseded; prior 2026-10-31-a) | file:
 notes/itgmania_course_builder_findings.txt | prefix: course
@@ -8,7 +9,7 @@ FILE STATUS
   Status:     ACTIVE; OPEN-CHECKS (section 7). Script and GUI mock-tested; GUI [OBSERVED 2026-10-25] running on the user's Windows 11 x64
               with the real cache (35,290 charts scanned in about 30 s, layout and Japanese titles fine). In-game results: C7 failoff and
               T1/T3 (section 12, 2026-10-28); the other checks in section 7 are open. Open: FastLoad stale-course behaviour (5.5), no-fail
-              engine fix (patches/itgmania_course_reset_song_level_v1.3.0.patch, apply-checked, not built), #STYLE ignored (10.3).
+              engine fix (patches/itgmania_course_reset_song_level_v1.3.0.patch, apply-checked, not built), #STYLE ignored (cref:4).
   Basis:      engine v1.3.0 8a3bf8884a (src/CourseLoaderCRS.cpp, Course.cpp, Difficulty.cpp, Song.cpp, MsdFile.cpp,
               SongManager.cpp read 2026-10-24); deployed model tools/difficulty/difficulty_model_notech.json
   Topic key:  course
@@ -45,10 +46,10 @@ FILE STATUS
     #COURSE:<title>;            title may not contain : ; # (see 5.3)
     #SCRIPTER:<text>;           optional
     #DESCRIPTION:<text>;
-    #LIVES:<n>;                 optional (--lives). Any n > 0 makes the course an ONI course (section 10.2); leave it
+    #LIVES:<n>;                 optional (--lives). Any n > 0 makes the course an ONI course (cref:4); leave it
                                 out (the default) for a NONSTOP course
     #STYLE:single;              optional (--style). CORRECTION 2026-10-25: earlier revisions said this is parsed.
-                                It is NOT reached in v1.3.0 (section 10.3), so it has no effect; off by default
+                                It is NOT reached in v1.3.0 (cref:4), so it has no effect; off by default
     #SONG:<Pack>/<SongFolder>:<Slot>:<mods>;
   - <Pack>/<SongFolder> is split on "/" ("\" is converted first); exactly 2 parts are looked up with
     SONGMAN->FindSong(group, name). Song::Matches compares the group case-insensitively with m_sGroupName and the
@@ -457,7 +458,7 @@ FILE STATUS
 12.15 BATTERY-LIVES CASE EVALUATED (added 2026-10-28; engine v1.3.0 and fork beta 29275af; [CODE] reading, nothing run)
   Setup [CODE]:
     - Battery arises from: the player's "battery" option; PLAY_MODE_ONI switch (GameCommand.cpp 876-890, Stage level);
-      course #LIVES (section 10.2 correction, Stage level, also sets m_BatteryLives).
+      course #LIVES (cref:4, Stage level, also sets m_BatteryLives).
     - ScreenGameplay::LoadNextSong 1276-1286: if theme metric ForceImmediateFailForBattery (default true in _fallback
       metrics.ini 3530; Simply Love HEAD does not override [CODE]) and Stage LifeType == Battery, assigns
       FailType_Immediate at the SONG level only (ModsGroup::Assign does not touch Current for level Song).
@@ -484,7 +485,7 @@ FILE STATUS
   [UNVERIFIED intent]. Current behavior is inconsistent (explicit failoff wins, a boost attack also wins).
   Relation to the 12.13 patch: independent. The patch makes Current follow Song, so it neither fixes nor worsens B/C.
   Relevance to this project: the script's --lives option (and the GUI Lives field) writes #LIVES, which per the
-    correction in 10.2 makes a BATTERY course, not just an ONI label. A script course meant to avoid failing should not
+    correction in cref:4 makes a BATTERY course, not just an ONI label. A script course meant to avoid failing should not
     use --lives. A battery course from the script has no attacks (no mods), so it is case A: forced Immediate, lives
     drain, a player with 0 lives is removed or the stage fails.
   Possible fix shapes (none written):

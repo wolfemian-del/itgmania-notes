@@ -1,7 +1,9 @@
 ITGMANIA COURSE (.crs) FORMAT, ENUMERATION, RESOLUTION, CACHE AND
 EDIT COURSES - REFERENCE FROM SOURCE (supported / unsupported behaviour)
 ========================================================================
-REVISION: 2027-01-01-a (Tier 2 course spoke: self-describing header;
+REVISION: 2027-01-01-b (follow-ups: difficulty synonym list restored in section 5, "._"/ignore-NAME
+detail restored in 23.4, stale course:10.x pointers repointed, D13 reworded; prior 2027-01-01-a Tier 2
+course spoke: self-describing header;
 section 11 completed as the full course-cache account, with 20.6/21.4/
 22.5/22.6 left in place as pointers; new section 23 enumeration and
 EditCourses (21.5/21.6 pointers), new section 24 resolution and trail
@@ -108,7 +110,7 @@ profiles (23.8). Course scores key on the exact-case virtual path
                        Claude audit, the rest author tag] #BACKGROUND is never written to the course cache,
                        so a cached load loses it (11.5).
   #LIVES:n;            max(n,0) (110). n>0 makes an ONI (battery) course; ScreenSelectMusic.cpp 1317-1325 then sets
-                       battery with n lives (course:10.2 correction). TRAP: "#LIVES:0;" (or negative/non-numeric)
+                       battery with n lives. TRAP: "#LIVES:0;" (or negative/non-numeric)
                        gives m_iLives == 0, not the -1 bar sentinel (Course.h 226): GetCourseType needs >0 for
                        ONI (Course.cpp 199-209), so the course is NONSTOP, but MenuStart forces Battery whenever
                        m_iLives != -1 (ScreenSelectMusic.cpp 1317-1325) - a NONSTOP course forcing Battery with
@@ -122,7 +124,7 @@ profiles (23.8). Course scores key on the exact-case virtual path
                        "Difficult" means the Hard course difficulty.
   #MODS: ...;          timed attacks, section 7.
   #SONG: ...;          section 5.      #SONGSELECT: ...;  section 6.
-  #STYLE:..;           NOT READ (course:10.3). Reason: the "ignore" branch (lines 156-161) is "!A || !B || !C", true
+  #STYLE:..;           NOT READ. Reason: the "ignore" branch (lines 156-161) is "!A || !B || !C", true
                        for every name, so later branches (#RADAR cache read, #STYLE, unknown-tag log) never run.
                        Also: typos in tag names are never logged; cached #RADAR lines are not read back. [CODE, same on beta]
   #DISPLAYCOURSE/#COMBO/#COMBOMODE: ignored by design (and so is everything else).
@@ -130,7 +132,7 @@ profiles (23.8). Course scores key on the exact-case virtual path
   else NONSTOP. SURVIVAL and ONI both use PLAY_MODE_ONI. After load the title passes TitleSubstitution
   ("Courses") (206-213). [CODE; author tag, Claude audit did not re-check]
 
-5. #SONG:<song>:<chart>:<mods>;  (ParseCourseSong 387-555)  [CODE; most of this is course:10.4]
+5. #SONG:<song>:<chart>:<mods>;  (ParseCourseSong 387-555)  [CODE]
   Field numbering in this file counts parameters AFTER the tag name (sParams[1..3] in the code); course:3
   counts the tag name. Extra parameters beyond those read are silently ignored, except #METER, where a
   parameter count other than 2 or 3 does nothing (114-127). [CODE; author tag, Claude audit did not re-check]
@@ -151,7 +153,10 @@ profiles (23.8). Course scores key on the exact-case virtual path
   field 1 group random: any other value ending "*" is split on / and \ with empty pieces dropped. Not exactly 2 pieces
            (e.g. Pack/a/b*) logs "invalid" but does NOT skip: it loads secret with no group limit if the FIRST piece is an
            existing group. "/Pack/a*" is 2 pieces (normal group pick). [CODE ParseCourseSong; RAN 2026-12-21]
-  field 2: difficulty word (old-style synonyms, Difficulty.cpp 55-77) or meter "lo..hi" / "n" (official METER).
+  field 2: difficulty word (old-style synonyms, Difficulty.cpp 55-77: beginner=Beginner; easy/basic/light=Easy;
+           medium/another/trick/standard/difficult=Medium; hard/ssr/maniac/heavy=Hard;
+           smaniac/challenge/expert/oni=Challenge; edit=Edit; case-insensitive, Difficulty.cpp 80-90 [CODE]) or
+           meter "lo..hi" / "n" (official METER).
            Invalid text -> 3..6 and a log line. The meter parse is sscanf("%d..%d") (510-528): "8abc" -> 8..8,
            "20..10" -> 20..20, "0..0" -> 1..1; an untrimmed " Hard" is not a difficulty word and falls to the
            3..6 fallback. #SONG takes difficulty OR meter; #SONGSELECT DIFFICULTY and METER both apply (6.4).
@@ -378,7 +383,7 @@ profiles (23.8). Course scores key on the exact-case virtual path
       (launch) order with FromString. So two attacks with overlapping windows that set the same option depend on their
       order, the later one winning [INFERRED; not checked in game].
 10. LIVES, AWARD, GAINSECONDS
-  - #LIVES n>0: ONI/battery with n lives at selection (course:10.2).
+  - #LIVES n>0: ONI/battery with n lives at selection (section 4, #LIVES).
   - awardN / GAINLIVES: LifeMeterBattery::OnSongEnded adds the entry's gain when > -1, else calls the theme's
     CourseSongRewardLives Lua callback (LifeMeterBattery.cpp 95-110); default -1.
   - #GAINSECONDS: LifeMeterTime adds the entry's seconds at each song start (LifeMeterTime.cpp 107-137); only
@@ -484,7 +489,8 @@ profiles (23.8). Course scores key on the exact-case virtual path
   D10 SORT "results aren't exactly accurate" ... not investigated here.
   D11 Course_Examples/readme: "Forced noteskins do not work currently" ... engine hack exists; UNVERIFIED.
   D12 #REPEAT:YES ... any value containing "yes".
-  D13 Documented as available in StepMania only: nothing here is flagged ITGmania-specific except #SONGSELECT.
+  D13 CourseFormat.txt and the course examples readme speak of StepMania and never mention ITGmania, so nothing
+      in them marks which features (#SONGSELECT included) are ITGmania additions.
 
 14. COMMUNITY CLAIMS
   - Reddit r/Stepmania "Library of Course Functions" (u/TightGround, ~8y before 2026-10; thread text supplied by the user
@@ -608,7 +614,7 @@ profiles (23.8). Course scores key on the exact-case virtual path
   Do NOT test 8.3c on a build you care about.
 
 17. OBSERVATIONS (possible bugs, not confirmed defects)
-  O1 tag-chain "||" (course:10.3). O2 attacks carry over after a failed #SONG (5). O3 whitespace-only mod UB (8.3c).
+  O1 tag-chain "||" (section 4, #STYLE). O2 attacks carry over after a failed #SONG (5). O3 whitespace-only mod UB (8.3c).
   O4 cache drops GENRE/DURATION/BPMRANGE (11.3). O5 typos accepted by substring gates (8.3a). O6 false warning for
   noteskins with spaces (8.3b). O7 TIME=0 transform starts about 8 beats late (7.7). O8 docs D1-D4.
 
@@ -795,7 +801,10 @@ profiles (23.8). Course scores key on the exact-case virtual path
        dropped (StripCvsAndSvn, 1260; RageUtil.cpp 1052-1057 - the .svn check is case-sensitive, CVS/.hg
        are not); an "ignore-NAME" marker hides NAME per direct-driver directory
        (RageFileDriverDirectHelpers.cpp 324-347; ZIP drivers have no ignore handling); "._*" names are
-       kept (full-path listings, RageUtil.cpp 1060-1066; formerly 21.6); the .crs extension match is
+       kept (full-path listings, RageUtil.cpp 1060-1066; formerly 21.6; how the game then treats a binary
+       "._x.crs" was not traced [UNVERIFIED]); the ignore-NAME match ignores case (RageUtil_FileDB.h,
+       File::SetName) [CODE];
+       the .crs extension match is
        ASCII-case-insensitive, so ".CRS" loads (RageUtil_FileDB.cpp 16-66); a DIRECTORY named x.crs
        lists and yields an empty course object. [CODE; CVS/.svn case rules, ignore-NAME, extension case
        and the x.crs directory are author tags - Claude audit 2027-01-01 did not re-check them]
