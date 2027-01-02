@@ -1,0 +1,345 @@
+ITGMANIA INSTALL AND ROOT-DISCOVERY REFERENCE - REVISION: 2027-01-02-a
+FILE STATUS: REFERENCE; basis v1.3.0 8a3bf8884a; beta NOT diffed
+ topic key: finding the install root and user root from outside the
+  game (installer/registry evidence, executable-dir rules, Portable.ini,
+  per-OS user roots), and the exact preference layering that decides
+  the additional-folder mounts
+ audience: external-tool authors (ITGmania Librarian first)
+ read with: arch:2-4 (startup, preferences, virtual filesystem);
+  enum:1-2 (mount stack and preference parsing)
+ see also: write:1-4 (where writes land once roots are known)
+Citation prefix: install (cite as install:N).
+Source: Muse research draft corrected against Claude's audit of
+2027-01-02 (verdict: do not promote as written; installer/registry
+section wrong), both read against the pinned source. No game,
+installer, Windows or macOS run; one extracted function was run
+(install:2).
+Line numbers are valid for v1.3.0 (8a3bf8884a) only. Tags: [CODE]
+read in source, [INFERRED] reasoned from code, [UNVERIFIED] not
+determined, [RAN] executed in an agent sandbox (script and version
+named), [TESTED]/[OBSERVED] run in game.
+
+CONTENTS
+ 1. Discovery procedure (tool has no executable path)
+ 2. Executable-dir derivation per OS
+ 3. Portable.ini semantics per OS
+ 4. Per-OS user roots, exact; macOS legacy migration
+ 5. Installer and registry evidence, and its limits
+ 6. Preference layering, exact
+ 7. Open checks
+
+================================================================
+1. DISCOVERY PROCEDURE (TOOL HAS NO EXECUTABLE PATH)
+
+The mount stack itself is enum:1 [CODE]; this section is the inverse
+direction: given nothing, or only one root, how a tool finds the
+others, in what order, with what evidence [INFERRED procedure built
+from the [CODE] facts in install:2-6].
+
+1a. Executable or install path known. Derive the install root by the
+per-OS rule in install:2 [CODE]. Test for Portable.ini at the place
+install:3 names for that OS [CODE]: present, the user root is the
+install root and nothing is mounted from the OS user profile [CODE];
+absent, the user root is the per-OS default in install:4 [CODE].
+Then layer preferences as in install:6, take the additional-folder
+lists from the first read only [CODE], and apply the enum:1 stack
+[CODE].
+
+1b. Only a data folder known (for example a cache directory the user
+pointed at). Portable installs are indistinguishable from a user
+root that happens to be the install root, so test the folder itself
+for Portable.ini: that file's presence is the engine's own portable
+test [CODE]. Do not infer portability from sibling folders or from
+preference files: every normal Windows install has a Program/
+folder, and no Data/Static.ini is tracked in the source tree, so
+neither distinguishes a portable install [CODE].
+
+1c. Neither known, Windows. Read the installer-written registry
+values first (install:5): the default value of
+HKLM\SOFTWARE\ITGmania Developers\ITGmania and of
+HKLM\SOFTWARE\WOW6432Node\ITGmania Developers\ITGmania, checking
+both registry views, holds the install folder [CODE template;
+UNVERIFIED released installer]. Confirm the folder it names
+contains Program\ITGmania.exe before trusting it [INFERRED
+procedure]. The matching Uninstall keys under both views
+(...\Microsoft\Windows\CurrentVersion\Uninstall\ITGmania,
+UninstallString = <install>\<uninstaller>.exe) are a second source
+for the same folder [CODE template; UNVERIFIED released installer].
+If no key is present, the install was probably extracted or copied
+rather than installed, and the keys were never written [INFERRED];
+fall back to probing the installer default C:\Games\ITGmania
+[CODE template; UNVERIFIED released installer], then the per-OS
+user root (%APPDATA%\ITGmania, install:4) for evidence of a
+non-portable install (Save/Preferences.ini or Cache/) [INFERRED
+procedure], then ask the user [INFERRED procedure].
+
+1d. Neither known, Linux. Probe /opt/itgmania, the location the
+shipped setup script installs to [CODE script]; a user may equally
+run an extracted folder from anywhere, so absence proves nothing
+[INFERRED]. Then probe $HOME/.itgmania (install:4) [CODE], then ask
+the user [INFERRED procedure].
+
+1e. Neither known, macOS. Probe the conventional /Applications
+location for the app bundle [UNVERIFIED convention; the source
+does not name it], then ~/Library/Application Support/ITGmania
+(install:4) [CODE], then ask the user [INFERRED procedure]. Legacy
+pre-Application-Support locations are not stable read targets,
+because migration runs on every non-portable launch and removes
+them (install:4) [CODE; INFERRED consequence for tools].
+
+================================================================
+2. EXECUTABLE-DIR DERIVATION PER OS
+
+RageFileManager::GetDirOfExecutable (RageFileManager.cpp:336-397)
+derives the executable directory differently per OS [CODE]:
+
+- Windows uses GetModuleFileName, so argv[0] is ignored and the
+  real module path decides [CODE]. GetMountDir
+  (ArchHooks_Win32Static.cpp:52-64) then drops exactly one path
+  component from the executable directory, whatever it is named,
+  and asserts more than one component remains [CODE]. Program/ is
+  convention, not checked [CODE]. The install root is that parent
+  [CODE].
+- Unix and macOS use argv[0] [CODE]. Symlink resolution happens
+  only inside the non-absolute branch: an absolute argv[0] is used
+  as it is, so launching through a symlink by its full path makes
+  the link's folder, not the target's folder, the executable
+  directory [CODE]. A relative argv[0] containing a directory is
+  resolved against the cwd and symlink-resolved
+  (ReadlinkRecursive) [CODE]. A bare name is searched on $PATH
+  (fallback _PATH_DEFPATH), first executable-and-readable hit
+  wins, symlink-resolved; if not found, the cwd is used [CODE].
+  [RAN] Claude's audit extracted the function
+  (audit/t/install/h.cpp, g++ 13.3.0, Linux): with bin/itgmania
+  linking to real/itgmania, the absolute path gave bin, while the
+  relative path and the PATH lookup gave real. macOS was not run
+  [RAN, Linux only].
+- ChangeToDirOfExecutable (RageFileManager.cpp:399-427): Windows
+  chdirs to the executable directory plus /..; Unix chdirs to the
+  executable directory [CODE]. On macOS, if the executable
+  directory's basename is MacOS (inside an .app bundle), the
+  directory collapses up three levels
+  (.../Contents/MacOS/../../../, the folder containing the .app)
+  before mounting; if it is not MacOS (command-line symlink
+  launch), there is no collapse [CODE].
+
+macOS initial mounts (ArchHooks_MacOSX.mm:287-330) [CODE]: the
+(post-collapse) folder containing the .app is mounted dirro at /,
+then bundle Resources subdirectories are mounted dirro over 13
+names (Announcers through Themes, plus Data; notably not Cache,
+Downloads, Logs, Save or Screenshots), then a StepMania.smzip
+bundle resource is mounted as zip at / if its path lies under the
+executable directory [CODE]. No build rule producing
+StepMania.smzip was found, so that mount probably does nothing in
+shipped builds [INFERRED]. Unix mounts dirro at the executable
+directory itself [CODE].
+
+A build option, WITH_MACOS_PORTABLE_APP (off by default), leaves
+the app bundle's content folders empty with content outside the
+app [CODE]. It is unrelated to Portable.ini (install:3), and the
+two "portable" meanings must not be confused [CODE].
+
+================================================================
+3. PORTABLE.INI SEMANTICS PER OS
+
+The portable test is DoesFileExist("/Portable.ini") against the
+initial mount [CODE]. Where that lands differs per OS [CODE]:
+
+- Windows: the install root, the parent of the executable's
+  folder; Portable.ini beside Program\ITGmania.exe does nothing
+  [CODE] (enum:1).
+- Linux/Unix: beside the executable [CODE]
+  (ArchHooks_Unix.cpp:296-321).
+- macOS: the folder containing the .app, because the initial
+  mount is that folder (install:2); portable user directories
+  likewise mount from that folder, beside the bundle, not inside
+  it [CODE; INFERRED consequence for tools].
+
+When the test passes, the 17 user-data directories (enum:1) are
+the install tree's own subdirectories and the OS user profile is
+not mounted at all [CODE]. Data/ is never a user directory on any
+OS [CODE].
+
+================================================================
+4. PER-OS USER ROOTS, EXACT; MACOS LEGACY MIGRATION
+
+PRODUCT_ID is the checked-in value ITGmania in src/ProductInfo.h,
+not a generated file [CODE].
+
+- Windows: SpecialDirs::GetAppDataDir() is
+  SHGetFolderPath(CSIDL_APPDATA, SHGFP_TYPE_CURRENT) plus /,
+  asserting S_OK, then PRODUCT_ID is appended
+  (archutils/Win32/SpecialDirs.cpp:9-25;
+  ArchHooks_Win32Static.cpp:100-103) [CODE]. That is roaming
+  AppData, %APPDATA%\ITGmania, not Local [CODE].
+- Linux/Unix: $HOME/.itgmania, a hard-coded lowercase literal not
+  derived from PRODUCT_ID; HOME unset gives ./.itgmania relative
+  to the cwd after the chdir to the executable directory, i.e.
+  effectively <exe dir>/.itgmania (ArchHooks_Unix.cpp:323-330;
+  RageFileManager.cpp:407-408) [CODE]. No XDG variable is
+  consulted in that path [CODE].
+- macOS: NSApplicationSupportDirectory (user domain) plus / plus
+  PRODUCT_ID, ~/Library/Application Support/ITGmania; failure to
+  obtain it is fatal (FAIL_M) (ArchHooks_MacOSX.mm:337-350,
+  443-460) [CODE].
+
+macOS legacy migration runs on every non-portable launch, not
+once [CODE]: ~/Library/Preferences/<PRODUCT_ID> moves to
+<Application Support>/Save and
+~/Library/Caches/<PRODUCT_ID> Screenshots moves to .../Screenshots
+(recursive move, MigrateLegacyDirectory), then legacy
+Caches/<PRODUCT_ID> and ~/Library/Logs/<PRODUCT_ID> are removed
+(RemoveLegacyDirectory) [CODE]. The move is lossy in a specific
+way: after merging into an existing destination folder,
+MigrateLegacyDirectory removes the old folder even if some files
+were skipped because the destination already had them, or failed
+to move, and those files are lost [CODE; not run]. If the
+destination does not exist and the move fails, the old folder is
+left in place [CODE]. Cache and Logs legacy folders are deleted
+outright [CODE].
+
+The 17 user-data folder names are identical lists on all three
+OSes (ArchHooks_Win32Static.cpp:66-89, ArchHooks_Unix.cpp:300-320
+and 331-351, ArchHooks_MacOSX.mm:262-285) [CODE]; enum:1 lists
+them [CODE].
+
+================================================================
+5. INSTALLER AND REGISTRY EVIDENCE, AND ITS LIMITS
+
+The Windows installer script is in the source tree:
+CMake/Modules/NSIS.template.in, with settings in
+CMake/CPackSetup.cmake [CODE]. What it records [CODE template]:
+
+- Default install folder C:\Games\ITGmania:
+  CPACK_NSIS_INSTALL_ROOT is C:\Games and the directory is
+  ITGmania [CODE template]. The installer requires administrator
+  rights (template line 41) [CODE template]; a Documents\ITGmania
+  branch exists for non-administrators in .onInit [CODE template],
+  and that it is rarely reached is [INFERRED].
+- It writes the install folder as the default value of
+  SHCTX\Software\ITGmania Developers\ITGmania (template line 674)
+  [CODE template], and
+  SHCTX\Software\Microsoft\Windows\CurrentVersion\Uninstall\ITGmania
+  holds UninstallString = <install>\<uninstaller>.exe among other
+  entries [CODE template]. The uninstaller deletes both keys
+  [CODE template].
+- SHCTX is all-users (HKLM) here, set for Admin/Power accounts in
+  .onInit [CODE template]. The template has no SetRegView, so on
+  64-bit Windows the keys are probably under
+  HKLM\SOFTWARE\WOW6432Node\...; a tool should read both
+  HKLM\SOFTWARE and HKLM\SOFTWARE\WOW6432Node views [INFERRED
+  from NSIS behaviour, not from this source].
+- That the released installer was built from this template
+  unchanged is [UNVERIFIED]. Extracted or copied installs will
+  not have these keys [INFERRED]. Installer/ in the tree holds
+  only assets (header.bmp, welcome.bmp, install.ico,
+  uninstall.ico, setup.sh) [CODE].
+
+The game program itself writes no install location [CODE]. It does
+read the registry, for hardware and driver information:
+src/archutils/Win32/RegistryAccess.cpp wraps RegOpenKeyEx,
+RegQueryValueEx, RegSetValueEx and others, called from
+InputHandler_DirectInput.cpp, VideoDriverInfo.cpp and
+DebugInfoHunt.cpp, and RageSoundDriver_WDMKS.cpp queries directly
+[CODE]. No caller of the write functions was found outside the
+wrapper [CODE, absence claim at this pin].
+
+Linux: Installer/setup.sh is a root install script that installs
+to /opt/itgmania, symlinks itgmania.desktop into
+/usr/share/applications, and preserves Simply Love config from
+/opt/itgmania/Themes/Simply Love.old [CODE script]. The Linux
+package installs setup.sh and itgmania.desktop
+(src/CMakeLists.txt about 569-573), so /opt/itgmania as the
+scripted install location rests on [CODE script]; users may still
+run an extracted folder from anywhere [INFERRED].
+
+================================================================
+6. PREFERENCE LAYERING, EXACT
+
+Order inside PrefsManager::ReadPrefsFromDisk [CODE]:
+ReadDefaultsFromFile(Data/Defaults.ini, section), then
+IPreference::LoadAllDefaults(), then Save/Preferences.ini, then
+per-game values, then Data/Static.ini (overrides, marked static,
+not written back), then deprecated-key translation, then
+RestoreGamePrefs(), which re-applies Static.ini over the restored
+game preferences (PrefsManager.cpp:425) [CODE].
+
+Sections are asymmetric [CODE]: Defaults.ini and Static.ini are
+read from GetPreferencesSection() - Options unless Data/Type.txt
+or --Type redirects it - while Preferences.ini is always read
+from [Options], plus Game-<name> sections for per-game values
+(PrefsManager.cpp:433-447, 586-596) [CODE]. Type redirection
+never applies to Preferences.ini [CODE].
+
+Type.txt / --Type exact rules [CODE]: only the first line of
+Data/Type.txt is used; line endings are stripped but the line is
+not trimmed; an empty file gives an empty section name;
+--Type=X overrides the file and a bare --Type gives an empty
+name; section names match case-sensitively (XNode::GetChild).
+
+Fallback applies to all three files [CODE]: ReadPrefsFromIni
+follows a Fallback key to another section (PrefsManager.cpp:
+474-484), so Preferences.ini [Options] and Static.ini follow it
+as well as Defaults.ini (PrefsManager.cpp:540-544) [CODE].
+
+RestoreGamePrefs effect [CODE]: if CurrentGame is non-empty, it
+overwrites Announcer, Theme and DefaultModifiers with the
+[Game-<name>] values, or with built-in defaults when that section
+is missing (theme = base theme), then re-applies Static.ini
+[CODE]. For those three settings the [Options] value is usually
+ignored [CODE]. Files the game saves itself should agree in both
+places; hand-edited ones may not [INFERRED].
+
+Deprecated keys [CODE]: AdditionalFolders, AdditionalSongFolders
+and AdditionalCourseFolders overwrite the matching ...Writable
+value after the last layer, but only if non-empty
+(PrefsManager.cpp:547-557); an empty deprecated key does not
+clear a ...Writable value [CODE].
+
+All six Additional*Folders{ReadOnly,Writable} preferences (root,
+song and course pairs) are constructed with
+PreferenceType::Immutable (PrefsManager.cpp:290-305) [CODE].
+Immutable blocks Lua SetPreference and SetPreferenceToDefault
+(about 621-649); the ini files still set them [CODE].
+
+First read versus second read [CODE]: the additional-folder
+mounts happen once, from first-read values (StepMania.cpp:
+826-840), when only the install tree (or macOS bundle Resources)
+can supply Data/Defaults.ini, Data/Static.ini and Data/Type.txt,
+because Data is not a user directory [CODE]. The second
+ReadPrefsFromDisk (StepMania.cpp:841), after additional-folder
+and Packages mounts, re-reads all inputs through the virtual
+filesystem and does not redo the mounts [CODE]. Later mounts win,
+so an additional root folder or Packages/ ZIP containing
+Save/Preferences.ini, Data/Defaults.ini or Data/Type.txt would be
+read in place of the earlier copy at the second read [INFERRED
+from mount order; not run]. The second read can likewise change
+AdditionalFolders* values themselves without changing the mounts
+already made [CODE]. A tool that layers preferences including a
+zip/additional copy and then derives mounts from the final values
+would diverge from the game [INFERRED consequence].
+
+List parsing [CODE]: MountFolders splits on commas with empty
+pieces dropped (split(..., true), StepMania.cpp:715-726); values
+are untrimmed and a trailing backslash is a line continuation
+(enum:2) [CODE]. Relative paths in AdditionalFolders* are passed
+to FILEMAN->Mount as-is; resolution relative to the cwd (the
+executable directory, its parent on Windows) is [INFERRED;
+RageFileDriverDirect relative-path handling not traced].
+
+================================================================
+7. OPEN CHECKS
+
+N1. Windows, optional, on a real install: look for
+    ITGmania Developers under HKEY_LOCAL_MACHINE\SOFTWARE and
+    under HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node, note which
+    view has it and the folder shown, and confirm that folder
+    contains Program\ITGmania.exe [UNVERIFIED until run]. This
+    closes the released-installer question in install:5.
+N2. macOS: portable data beside the .app in practice; legacy
+    migration behaviour on current macOS; whether a shipped
+    bundle contains StepMania.smzip [UNVERIFIED].
+N3. Relative AdditionalFolders* path resolution base
+    [UNVERIFIED; install:6].
+N4. HOME-unset Linux launch: ./.itgmania under the executable
+    directory confirmed in game [UNVERIFIED].

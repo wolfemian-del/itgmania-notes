@@ -1,6 +1,9 @@
 # ITGmania architecture
 
-> Status: published draft, revision 2027-01-01-b. Panel-reviewed
+> Status: published draft, revision 2027-01-02-a. Install/root discovery and preference-layering
+> exactness deepened in `notes/itgmania_install_reference.txt`
+> (install), correcting the installer/registry account below;
+> panel-reviewed
 > (Grok, accuracy; ChatGPT-6, cold reader) against revision
 > 2026-12-15-a; content enumeration (§4–§5), the cache (§5), and
 > write-side hazards (§4, §8) deepened from Claude's deep-inspection
@@ -43,9 +46,17 @@ each point links to the section that earns it.
   (where the executable lives), user data is `%APPDATA%\ITGmania`, and a
   `Portable.ini` in the install root (on Windows the parent of the
   folder that holds the executable; on Linux the executable's own
-  folder) keeps everything in the install tree. The engine records no install location in the registry — a tool
-  that does not know where the executable is must ask the user or search;
-  installer defaults are outside the engine source [UNVERIFIED].
+  folder) keeps everything in the install tree. A tool that does not
+  know where the executable is can usually learn it on Windows: the
+  installer (script in the source, `CMake/Modules/NSIS.template.in`)
+  writes the install folder to the registry
+  (`HKLM\SOFTWARE\ITGmania Developers\ITGmania`, default value; read
+  both that view and `HKLM\SOFTWARE\WOW6432Node\...`) and defaults
+  to `C:\Games\ITGmania` [CODE template; UNVERIFIED released
+  installer]. The game program itself writes no install location
+  (it reads the registry only for hardware/driver information,
+  `RegistryAccess.cpp`); extracted or copied installs have no such
+  key, so fall back to probing, then asking (install:1, install:5).
 - **Scores** live in `Save/LocalProfiles/<id>/Stats.xml` (`.xml.gz` when
   profile compression is on), machine scores in
   `Save/MachineProfile/Stats.xml`. Songs are keyed by exact-case folder
@@ -291,7 +302,12 @@ subject to the immutable flag. For tools, the layering is the contract:
 reading only `Save/Preferences.ini` gives the wrong answer whenever
 `Static.ini` or a default is in play, and the section name itself can be
 redirected by `Data/Type.txt` or a `--Type` command-line argument
-(`PrefsManager::GetPreferencesSection`).
+(`PrefsManager::GetPreferencesSection`) — but that redirection applies
+only to `Defaults.ini` and `Static.ini`; `Preferences.ini` is always
+read from `[Options]` (plus `Game-<name>` sections). Exact layering,
+including `Fallback`, `RestoreGamePrefs` overwriting `Announcer`,
+`Theme` and `DefaultModifiers` from the game section, and the
+second-read replacement hazard: install:6.
 
 The consequences of this architecture are consistent. Coupling is total
 but legible: any file may use any manager, and the global names make those
@@ -372,7 +388,9 @@ The additional-folder lists come from the first preference read, in
 and install `Data/Static.ini`, read in that order, with `Static.ini`
 last. The deprecated `AdditionalFolders`, `AdditionalSongFolders` and
 `AdditionalCourseFolders` keys overwrite the matching `...Writable`
-value after the last layer (`PrefsManager::TranslateDeprecatedFlags`).
+value after the last layer, but only if the deprecated value is
+non-empty — an empty deprecated key does not clear a `...Writable`
+value (`PrefsManager::TranslateDeprecatedFlags`).
 Within a list, `MountFolders` mounts entries in the order written, so
 **later entries outrank earlier ones**, and read-only lists mount before
 writable ones, `/` mounts before `/Songs`. Values are not trimmed
@@ -419,14 +437,21 @@ directories are the install tree's own subdirectories and nothing is
 mounted from the OS user profile. Otherwise (`ArchHooks::MountUserFilesystems`
 per platform): Windows uses `%APPDATA%\ITGmania` (`CSIDL_APPDATA` via
 `SpecialDirs::GetAppDataDir`, plus `PRODUCT_ID`); macOS uses
-`~/Library/Application Support/ITGmania`, with best-effort migration of
-legacy `~/Library/Preferences` and Caches locations; Linux and other Unix
+`~/Library/Application Support/ITGmania`, with legacy
+`~/Library/Preferences` and Caches locations migrated on every
+non-portable launch and then removed — lossily, where the destination
+already held a file (install:4); Linux and other Unix
 use `$HOME/.itgmania` (hard-coded lowercase; `HOME` unset falls back to
 `./.itgmania`). The install tree itself is located from the executable:
 on Windows the mount root is the parent of the executable's directory
 (in the normal Windows layout the exe lives in `Program/`; a manually
 arranged install can differ), on Unix the executable's directory, on
-macOS the app bundle's resources for the read-only content. Well-known
+macOS the folder containing the `.app` bundle (the executable
+directory collapses up out of `Contents/MacOS`), with the bundle's
+Resources subdirectories mounted over the content names, so
+`Portable.ini` and portable data sit beside the bundle, not inside it
+(install:2-3; the unrelated `WITH_MACOS_PORTABLE_APP` build option is
+install:2). Well-known
 virtual paths are centralised in `src/SpecialFiles.cpp` —
 `Save/Preferences.ini`, `Data/Defaults.ini`, `Data/Static.ini`,
 `Save/Keymaps.ini`, `Cache/`, `Songs/`, `Courses/`, `Themes/`,
@@ -453,7 +478,10 @@ additional-folder preferences from the layered `Preferences.ini` (§2 — rememb
 last-mounted-wins shadowing and ASCII-case-insensitive matching. A tool that
 reads only `<install>/Songs` will silently miss user-tree songs, additional
 folders, and packaged content, and will read shadowed files the game
-never sees
+never sees. Finding the roots in the first place — registry keys in
+both views, installer default, per-OS executable-dir rules including
+the absolute-`argv[0]` symlink rule, and the `Portable.ini` test — is
+install:1-5.
 
 ## 5. Content model and loading
 

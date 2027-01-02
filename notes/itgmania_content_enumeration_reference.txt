@@ -1,8 +1,9 @@
-ITGMANIA CONTENT ENUMERATION REFERENCE - REVISION: 2026-12-19-a
+ITGMANIA CONTENT ENUMERATION REFERENCE - REVISION: 2027-01-02-a
 FILE STATUS: REFERENCE; basis v1.3.0 8a3bf8884a; beta NOT diffed
  topic key: how the game builds its song list (mount stack, preferences, ZIPs, filters, order, case)
  audience: external-tool authors (ITGmania Librarian first)
- read with: arch:4, arch:5; loadmem:7p, 7x (zip driver rules), 7y (sort key)
+ read with: arch:4, arch:5; install:6 (preference layering exact);
+  loadmem:7p, 7x (zip driver rules), 7y (sort key)
  see also: cref:20 (course file scanning)
 Source: Claude deep-inspection dispatch 1 (2026-12-18), folded by Muse.
 Line numbers are valid for v1.3.0 only. Tags: [CODE] read in source,
@@ -89,16 +90,20 @@ mounted, so they depend only on install Data/Defaults.ini, user
 Save/Preferences.ini (section Options), install Data/Static.ini,
 read in that order, Static.ini last [CODE]. The deprecated
 AdditionalFolders / AdditionalSongFolders / AdditionalCourseFolders
-keys overwrite the matching ...Writable value after the last layer
+keys overwrite the matching ...Writable value after the last layer,
+but only if the deprecated value is non-empty; an empty deprecated
+key does not clear a ...Writable value
 (PrefsManager::TranslateDeprecatedFlags) [CODE]. Within a list,
 MountFolders mounts entries in the order written, so later entries
 outrank earlier ones; read-only lists mount before writable ones;
 / mounts before /Songs [CODE].
 
 Parsing rules a tool must reproduce (IniFile::ReadFile, split):
-- Only the [Options] section is read from Preferences.ini, unless
-  Data/Type.txt or --Type names another section
-  (GetPreferencesSection) [CODE].
+- Preferences.ini is always read from [Options] (plus Game-<name>
+  sections); Data/Type.txt / --Type redirection
+  (GetPreferencesSection) applies only to Data/Defaults.ini and
+  Data/Static.ini, never to Preferences.ini [CODE]. Exact Type.txt
+  rules, Fallback, and RestoreGamePrefs: install:6.
 - The key is trimmed; the value is not. "...= D:\A" yields " D:\A".
 - split(..., true) drops empty pieces only; nothing is trimmed, so
   "D:\A, D:\B" yields "D:\A" and " D:\B" [CODE].
