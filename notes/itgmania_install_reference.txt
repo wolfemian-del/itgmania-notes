@@ -1,4 +1,4 @@
-ITGMANIA INSTALL AND ROOT-DISCOVERY REFERENCE - REVISION: 2027-01-02-a
+ITGMANIA INSTALL AND ROOT-DISCOVERY REFERENCE - REVISION: 2027-01-02-b
 FILE STATUS: REFERENCE; basis v1.3.0 8a3bf8884a; beta NOT diffed
  topic key: finding the install root and user root from outside the
   game (installer/registry evidence, executable-dir rules, Portable.ini,
@@ -46,9 +46,9 @@ lists from the first read only [CODE], and apply the enum:1 stack
 [CODE].
 
 1b. Only a data folder known (for example a cache directory the user
-pointed at). Portable installs are indistinguishable from a user
-root that happens to be the install root, so test the folder itself
-for Portable.ini: that file's presence is the engine's own portable
+pointed at). Take the folder that holds Cache/, Save/ and so on and
+test it for Portable.ini: a portable install's user root is its
+install root, and that file's presence is the engine's own portable
 test [CODE]. Do not infer portability from sibling folders or from
 preference files: every normal Windows install has a Program/
 folder, and no Data/Static.ini is tracked in the source tree, so
@@ -58,8 +58,9 @@ neither distinguishes a portable install [CODE].
 values first (install:5): the default value of
 HKLM\SOFTWARE\ITGmania Developers\ITGmania and of
 HKLM\SOFTWARE\WOW6432Node\ITGmania Developers\ITGmania, checking
-both registry views, holds the install folder [CODE template;
-UNVERIFIED released installer]. Confirm the folder it names
+both registry views, holds the install folder [CODE template for
+the key; INFERRED that a 64-bit Windows puts it in the WOW6432Node
+view; UNVERIFIED released installer]. Confirm the folder it names
 contains Program\ITGmania.exe before trusting it [INFERRED
 procedure]. The matching Uninstall keys under both views
 (...\Microsoft\Windows\CurrentVersion\Uninstall\ITGmania,
@@ -84,8 +85,8 @@ location for the app bundle [UNVERIFIED convention; the source
 does not name it], then ~/Library/Application Support/ITGmania
 (install:4) [CODE], then ask the user [INFERRED procedure]. Legacy
 pre-Application-Support locations are not stable read targets,
-because migration runs on every non-portable launch and removes
-them (install:4) [CODE; INFERRED consequence for tools].
+because migration runs on every non-portable launch and normally
+removes them (install:4) [CODE; INFERRED consequence for tools].
 
 ================================================================
 2. EXECUTABLE-DIR DERIVATION PER OS
@@ -120,8 +121,11 @@ derives the executable directory differently per OS [CODE]:
   directory's basename is MacOS (inside an .app bundle), the
   directory collapses up three levels
   (.../Contents/MacOS/../../../, the folder containing the .app)
-  before mounting; if it is not MacOS (command-line symlink
-  launch), there is no collapse [CODE].
+  before mounting; otherwise there is no collapse [CODE]. The
+  code comment gives a command-line symlink launch as the reason,
+  but relative and PATH launches are symlink-resolved into MacOS
+  and so still collapse; only an absolute symlink path skips it
+  [INFERRED; macOS not run].
 
 macOS initial mounts (ArchHooks_MacOSX.mm:287-330) [CODE]: the
 (post-collapse) folder containing the .app is mounted dirro at /,

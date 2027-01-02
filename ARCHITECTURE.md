@@ -1,6 +1,6 @@
 # ITGmania architecture
 
-> Status: published draft, revision 2027-01-02-a. Install/root discovery and preference-layering
+> Status: published draft, revision 2027-01-02-b. Install/root discovery and preference-layering
 > exactness deepened in `notes/itgmania_install_reference.txt`
 > (install), correcting the installer/registry account below;
 > panel-reviewed
@@ -52,11 +52,11 @@ each point links to the section that earns it.
   writes the install folder to the registry
   (`HKLM\SOFTWARE\ITGmania Developers\ITGmania`, default value; read
   both that view and `HKLM\SOFTWARE\WOW6432Node\...`) and defaults
-  to `C:\Games\ITGmania` [CODE template; UNVERIFIED released
-  installer]. The game program itself writes no install location
+  to `C:\Games\ITGmania` [CODE template; which registry view is used
+  is INFERRED; UNVERIFIED released installer]. The game program itself writes no install location
   (it reads the registry only for hardware/driver information,
-  `RegistryAccess.cpp`); extracted or copied installs have no such
-  key, so fall back to probing, then asking (install:1, install:5).
+  `RegistryAccess.cpp`); extracted or copied installs should have
+  no such key [INFERRED], so fall back to probing, then asking (install:1, install:5).
 - **Scores** live in `Save/LocalProfiles/<id>/Stats.xml` (`.xml.gz` when
   profile compression is on), machine scores in
   `Save/MachineProfile/Stats.xml`. Songs are keyed by exact-case folder
@@ -437,10 +437,10 @@ directories are the install tree's own subdirectories and nothing is
 mounted from the OS user profile. Otherwise (`ArchHooks::MountUserFilesystems`
 per platform): Windows uses `%APPDATA%\ITGmania` (`CSIDL_APPDATA` via
 `SpecialDirs::GetAppDataDir`, plus `PRODUCT_ID`); macOS uses
-`~/Library/Application Support/ITGmania`, with legacy
-`~/Library/Preferences` and Caches locations migrated on every
-non-portable launch and then removed — lossily, where the destination
-already held a file (install:4); Linux and other Unix
+`~/Library/Application Support/ITGmania`; on every non-portable launch
+legacy Preferences and Screenshots folders are migrated into it
+(lossily, for example where the destination already held a file) and
+legacy Cache and Logs folders are deleted (install:4); Linux and other Unix
 use `$HOME/.itgmania` (hard-coded lowercase; `HOME` unset falls back to
 `./.itgmania`). The install tree itself is located from the executable:
 on Windows the mount root is the parent of the executable's directory
